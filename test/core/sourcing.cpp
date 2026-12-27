@@ -141,7 +141,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::tmdb()).has_value());
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::imdb()).has_value());
@@ -156,7 +156,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.press(*Key::from_string("Alt+Down"));
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     const std::optional<tal::Spot> moved = scene.where("⠿ ■ " + twa::said::sources::tmdb());
 
@@ -165,13 +165,13 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{moved->x, moved->y - 1});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     scene.press(Key{tal::Code::down});
     scene.press(*Key::from_string("Space"));
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
     OUGHT(twa::trial::keep_settings(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
 
     const std::optional<tal::Spot> imdb = scene.where("⠿ ■ " + twa::said::sources::imdb());
@@ -179,13 +179,13 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(tal::Spot{imdb->x + 3, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     scene.wait(1s);
     scene.click(tal::Spot{imdb->x + 6, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     scene.wait(1s);
     scene.click(*imdb);
@@ -193,7 +193,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(tal::Spot{imdb->x + 40, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary", "bn-comics", "anilist-manga", "-comicvine"}));
 
     scene.wait(1s);
     scene.click(*scene.where("⠿ ■ " + twa::said::sources::tmdb()));
@@ -255,6 +255,50 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     OUGHT(shown.layers->top() == shown.screen.get());
     OUGHT(!desk.secrets->held.contains("twa: TMDB"));
     OUGHT(scene.where(twa::said::sources::no_key()).has_value());
+}
+
+// Comic Vine among the sources, off without its key: turned on, it asks for the key first; one it
+// does not know is not kept, one it takes is kept as "twa: Comic Vine" and turns the row on.
+TRIAL("Sourcing: Comic Vine and its key") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    Shown shown{desk, scene};
+
+    shown.screen->commands().find("options")->run();
+    settle(desk, scene);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
+    settle(desk, scene);
+
+    const std::optional<tal::Spot> row = scene.where("⠿ □ " + twa::said::sources::comicvine());
+
+    OUGHT(row.has_value());
+
+    if (!row) return;
+
+    scene.click(tal::Spot{row->x + 3, row->y});
+    settle(desk, scene);
+
+    auto* form = dynamic_cast<twa::KeyForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    desk.web->script = {{"comicvine.gamespot.com/api/search", 200, R"({"status_code":100,"results":[]})", {}, 1}, {"comicvine.gamespot.com/api/search", 200, R"({"status_code":1,"results":[]})"}};
+    form->field().text = "abc123";
+    scene.press(Key{tal::Code::enter});
+    settle(desk, scene);
+
+    OUGHT(shown.layers->top() == form);
+    OUGHT(!desk.secrets->held.contains("twa: Comic Vine"));
+
+    scene.press(Key{tal::Code::enter});
+    settle(desk, scene);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(desk.secrets->held.at("twa: Comic Vine"), std::string{"abc123"});
+    OUGHT(scene.where("⠿ ■ " + twa::said::sources::comicvine()).has_value());
+    OUGHT(twa::trial::keep_settings(desk, shown.screen->options().settings()).find("abc123") == std::string::npos);
 }
 
 // AcoustID among the sources: without fpcalc beside the program its row says so and Space does
@@ -323,10 +367,6 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(desk.secrets->held.at("twa: AcoustID"), std::string{"dobry"});
-
-    scene.wait(1s);
-    scene.click(tal::Spot{row->x + 3, row->y});
-    settle(desk, scene);
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::acoustid()).has_value());
     OUGHT(scene.where(twa::said::sources::keyed()).has_value());

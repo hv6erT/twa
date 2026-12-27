@@ -562,6 +562,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { name_chosen(std::move(what.known), what.next); }));
     heard_.add(pane_->on<ReleaseChosen>([this](ReleaseChosen& what) { name_by_release(what.release, what.next); }));
     heard_.add(pane_->on<EditionChosen>([this](EditionChosen& what) { name_by_edition(what.edition, what.next); }));
+    heard_.add(pane_->on<SeriesChosen>([this](SeriesChosen& what) { name_by_series(what.edition, what.next); }));
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
@@ -1077,6 +1078,21 @@ void IntakeForm::name_by_edition(const BookEdition& edition, bool next) {
     else stand_at(row);
 }
 
+// The comics under the cursor named by the series `edition` (chosen in their pane,
+// `Intake::choose_series`), the cursor then as after an edition of a book (`name_by_edition`).
+void IntakeForm::name_by_series(const ComicEdition& edition, bool next) {
+    const std::optional<std::size_t> at = item();
+
+    if (!at) return;
+
+    const std::size_t row = *list_->current;
+
+    (void)intake_->choose_series(*at, edition);
+
+    if (next) move_onward(*at);
+    else stand_at(row);
+}
+
 // The cursor to the next item after `item` still to be decided, the focus to its search.
 void IntakeForm::move_onward(std::size_t item) {
     if (const std::optional<std::size_t> later = intake_->next_open(item)) {
@@ -1513,7 +1529,7 @@ void IntakeForm::show_keys() {
         parts.push_back(said::intake::keys_items());
 
         if (one != nullptr && one->kept == Kept::none && one->known.comics) {
-            if (!one->known.comics->all.empty()) parts.push_back(said::comics::keys_naming());
+            if (!one->known.comics->all.empty()) parts.push_back(pane_->comic() != nullptr ? said::intake::keys_search() : said::comics::keys_naming());
         } else if (one != nullptr && one->kept == Kept::none) {
             parts.push_back(said::intake::keys_search());
         }
@@ -1544,7 +1560,7 @@ void IntakeForm::show_keys() {
     if (part == ItemPane::Part::other) {
         parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());
         parts.push_back(said::intake::keys_close());
-    } else if (part == ItemPane::Part::manual && (pane_->seeking() != nullptr || pane_->album() != nullptr || pane_->book() != nullptr)) {
+    } else if (part == ItemPane::Part::manual && (pane_->seeking() != nullptr || pane_->album() != nullptr || pane_->book() != nullptr || pane_->comic() != nullptr)) {
         parts.push_back(said::intake::keys_return());
     } else {
         parts.push_back(said::intake::keys_back());

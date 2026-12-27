@@ -340,6 +340,9 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
         if (broken > 0) made.push_back({all.size() == 1 ? said::comics::broken() : said::comics::broken_many(broken, std::to_string(broken)), false, true});
 
+        if (one.comic && one.comic->edition && *one.comic->edition < one.comic->heard.editions.size())
+            made.push_back({source_named(one.comic->heard.editions[*one.comic->edition].source) + " " + std::to_string(std::lround(one.comic->judged.certainties[*one.comic->edition] * 100.0)) + "%"});
+
         if (!intake.reviewing() && one.known.albums == 0)
             for (std::string chip : unevenness_said(ComicGaps{{}, {}, comic_gaps(comics_of(one.known)).repeated})) made.push_back({std::move(chip), false, true});
 
@@ -428,6 +431,49 @@ std::string whither_of(const Intake& intake, const Intake::Item& one, Bound boun
     else if (one.known.comics && made.find('/') == std::string::npos) made += "/";
 
     return (one.manual ? "✎ " : "") + made;
+}
+
+// The facts the head says of the item `one`: of a book its series, when it is of one, and of a
+// recording who reads it; of comics who wrote and drew them and their publisher, by the series they
+// are named by, of one comic those of its volume, and the numbers its editions give it where they
+// differ.
+std::vector<HeadFact> facts_of(const Intake::Item& one) {
+    std::vector<HeadFact> made;
+
+    if (one.kept != Kept::none || one.known.albums > 0) return made;
+
+    if (one.known.book) {
+        const ShelvedBook& book = *one.known.book;
+
+        if (!book.series.empty()) made.push_back({said::intake::series_row(), book.volume.empty() ? book.series : said::intake::series_said(book.series, book.volume), false});
+
+        if (std::any_of(one.known.inside.begin(), one.known.inside.end(), [](const auto& pair) { return spoken(pair.first); }))
+            made.push_back({said::intake::narrator_row(), book.narrator.empty() ? said::intake::narrator_none() : book.narrator, book.narrator.empty()});
+
+        return made;
+    }
+
+    if (!one.known.comics || one.known.comics->all.empty() || !one.comic || !one.comic->edition || *one.comic->edition >= one.comic->heard.editions.size()) return made;
+
+    const ComicEdition& edition = one.comic->heard.editions[*one.comic->edition];
+    const ComicVolume* volume = one.known.comics->all.size() == 1 ? volume_of(edition, one.known.comics->all.front().comic) : nullptr;
+    const ComicPeople& people = volume != nullptr && !volume->people.empty() ? volume->people : edition.people;
+    const std::string& publisher = volume != nullptr && !volume->publisher.empty() ? volume->publisher : edition.publisher;
+
+    for (const auto& [word, names] : {std::pair{said::comics::writer_row(), &people.writers}, std::pair{said::comics::artist_row(), &people.artists}, std::pair{said::comics::authors_row(), &people.authors}})
+        if (!names->empty()) made.push_back({word, people_joined(*names), false});
+
+    if (!publisher.empty()) made.push_back({said::comics::publisher_row(), publisher, false});
+
+    if (one.known.comics->all.size() == 1 && one.known.comics->all.front().comic.form == ComicForm::alone) {
+        std::string numbers;
+
+        for (const std::string& number : numbers_titled(edition, one.known.comics->all.front().comic)) numbers += (numbers.empty() ? "" : ", ") + number;
+
+        if (!numbers.empty()) made.push_back({said::comics::number_field(), said::comics::numbered_apart(numbers), true});
+    }
+
+    return made;
 }
 
 // The picture that the head keeps room for the item `one` of a library holding `holding`: a poster
@@ -819,66 +865,49 @@ PaneHead::PaneHead() : Row(1) {
 
     whence_ = &placed(whence_word_);
     whither_ = &placed(whither_word_);
-
-    const auto told = [this](tal::Label*& word) -> tal::Label* {
-        auto row = std::make_shared<tal::Row>();
-
-        word = &row->children().add<tal::Label>();
-        word->add_class("hint");
-
-        tal::Label& said_so = row->children().add<tal::Label>();
-
-        said_so.elide = tal::Elide::end;
-        said_so.set_share(tal::Share{1, 4});
-        of_book_.push_back(std::move(row));
-
-        return &said_so;
-    };
-
-    series_ = told(series_word_);
-    narrator_ = told(narrator_word_);
 }
 
-// Shows `title`, `chips`, where the item lies (`whence`) and where it goes (`whither`); the words
-// "z" and "do" only before a place, so that a head of no item says nothing. Of a book (`book`) its
-// series comes first, when it is of one, and of a recording who reads it.
-void PaneHead::show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const Recognized* book) {
-    const bool recorded = book != nullptr && std::any_of(book->inside.begin(), book->inside.end(), [](const auto& pair) { return spoken(pair.first); });
-    const std::array<bool, 2> wanted{book != nullptr && !book->book->series.empty(), recorded};
-    std::size_t at = 2;
+// Shows `title`, `chips`, the facts of the item (`facts`: the word and what it says, one missing in
+// the part "warn"), where it lies (`whence`) and where it goes (`whither`); the words "z" and "do"
+// only before a place, so that a head of no item says nothing.
+void PaneHead::show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const std::vector<HeadFact>& facts) {
+    while (facts_.size() < facts.size()) {
+        Fact made;
 
-    for (std::size_t one = 0; one < of_book_.size(); ++one) {
-        const bool shown = of_book_[one]->parent() == words_;
-
-        if (shown && !wanted[one]) (void)words_->children().remove(*of_book_[one]);
-        else if (!shown && wanted[one]) (void)words_->children().insert(at, of_book_[one]);
-
-        if (wanted[one]) ++at;
+        made.row = std::make_shared<tal::Row>();
+        made.word = &made.row->children().add<tal::Label>();
+        made.word->add_class("hint");
+        made.text = &made.row->children().add<tal::Label>();
+        made.text->elide = tal::Elide::end;
+        made.text->set_share(tal::Share{1, 4});
+        facts_.push_back(std::move(made));
     }
 
-    if (wanted[0]) series_->text = book->book->volume.empty() ? book->book->series : said::intake::series_said(book->book->series, book->book->volume);
+    int wide = wide_;
 
-    if (wanted[1]) {
-        const bool known = !book->book->narrator.empty();
+    for (const HeadFact& one : facts) wide = std::max(wide, tal::text::width(one.word) + 1);
 
-        narrator_->text = known ? book->book->narrator : said::intake::narrator_none();
-        narrator_->marks = known ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, narrator_->text->size(), "warn", {}}};
+    for (std::size_t at = 0; at < facts_.size(); ++at) {
+        const Fact& one = facts_[at];
+        const bool shown = one.row->parent() == words_;
+        const bool wanted = at < facts.size();
+
+        if (shown && !wanted) (void)words_->children().remove(*one.row);
+        else if (!shown && wanted) (void)words_->children().insert(2 + at, one.row);
+
+        if (!wanted) continue;
+
+        one.word->text = padded(facts[at].word, wide);
+        one.text->text = facts[at].text;
+        one.text->marks = facts[at].missing ? std::vector<tal::Mark>{tal::Mark{0, facts[at].text.size(), "warn", {}}} : std::vector<tal::Mark>{};
     }
 
     title_->text = title;
     chips_->set(chips);
     whence_->text = whence;
     whither_->text = whither;
-    int wide = wide_;
-
-    if (wanted[0]) wide = std::max(wide, tal::text::width(said::intake::series_row()) + 1);
-
-    if (wanted[1]) wide = std::max(wide, tal::text::width(said::intake::narrator_row()) + 1);
-
     whence_word_->text = whence.empty() ? std::string{} : padded(said::intake::whence(), wide);
     whither_word_->text = whither.empty() ? std::string{} : padded(said::intake::whither(), wide);
-    series_word_->text = padded(said::intake::series_row(), wide);
-    narrator_word_->text = padded(said::intake::narrator_row(), wide);
 }
 
 // The head in one line over the view, in the class "pane-bar": the title and the chips, a rule of
@@ -955,6 +984,8 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     releases_ = std::make_shared<ReleasesSection>();
     book_seek_ = std::make_shared<BookSeekSection>();
     editions_ = std::make_shared<EditionsSection>();
+    comic_seek_ = std::make_shared<ComicSeekSection>();
+    series_ = std::make_shared<SeriesSection>();
     tracks_ = std::make_shared<TracksSection>();
     manual_ = std::make_shared<ManualSection>();
     (void)children().add<PaneScroll>(*view_);
@@ -963,7 +994,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     tal::Table& listed = releases_->results();
 
     for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &doubles_->tracks(), &album_seek_->artist(), &album_seek_->album(), &listed,
-                                                                  &book_seek_->author(), &book_seek_->title(), &book_seek_->narrator(), &editions_->results()}) {
+                                                                  &book_seek_->author(), &book_seek_->title(), &book_seek_->narrator(), &editions_->results(), &comic_seek_->series(), &comic_seek_->began(), &series_->results()}) {
         view_->watch(*one);
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
@@ -1062,6 +1093,14 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         if (book_ == nullptr || what.candidate >= book_->found().size()) return;
 
         EditionChosen chosen_one{book_->found()[what.candidate], what.next};
+
+        notify(chosen_one);
+    }));
+
+    heard_.add(series_->on<ResultPicked>([this](ResultPicked& what) {
+        if (comic_ == nullptr || what.candidate >= comic_->found().size()) return;
+
+        SeriesChosen chosen_one{comic_->found()[what.candidate], what.next};
 
         notify(chosen_one);
     }));
@@ -1357,12 +1396,80 @@ void ItemPane::seek_book(const Intake::Item* one) {
     picking_ = !book_->order().empty();
 }
 
-// The section of what to search for that the item in the pane has: of a work, an album or a book;
+// The seeking of the comics `one` in the pane (none for no item): those of one series that can go
+// in, sought at the sources of comics (`ComicSeeking`), kept and shown as the seeking of a book is
+// (`seek_book`).
+void ItemPane::seek_comic(const Intake::Item* one) {
+    Intake& intake = *intake_;
+    const bool wanted_here = one != nullptr && one->kept == Kept::none && one->found.comics && !one->found.comics->all.empty() && one->found.albums == 0;
+    const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.item_inquiry() : nullptr;
+    ComicSeeking* wanted = nullptr;
+
+    comic_asking_ = false;
+
+    if (inquiry != nullptr && !inquiry->sources().empty()) {
+        std::unique_ptr<ComicSeeking>& held = comics_[one->known.comics->all.front().from];
+        const bool done = one->comic && one->comic->done;
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || (done && held->heard() != one->comic->heard));
+
+        comic_asking_ = one->comic && !done;
+
+        if (held == nullptr || stale) {
+            if (held.get() == comic_) {
+                comic_heard_ = tal::Hook{};
+                comic_ = nullptr;
+            }
+
+            held = std::make_unique<ComicSeeking>(comic_clues(one->found), inquiry, done ? std::optional<ComicsHeard>{one->comic->heard} : std::nullopt);
+        }
+
+        wanted = held.get();
+    }
+
+    if (wanted != comic_) {
+        comic_ = wanted;
+        comic_heard_ = tal::Hook{};
+        comic_seek_->bind(comic_);
+        series_->bind(comic_);
+
+        if (comic_ != nullptr)
+            comic_heard_ = comic_->on<SeekingChanged>([this](SeekingChanged& what) {
+                if (what.part == SeekingChanged::Part::results) series_->bind(comic_);
+
+                comic_seek_->show();
+                series_->show(chosen_series(), comic_asking_);
+                picking_ = !comic_->order().empty();
+                tell_restated();
+            });
+    }
+
+    const bool there = series_->parent() == content_;
+
+    if (comic_ != nullptr && !there) {
+        (void)content_->children().insert(1, series_);
+
+        if (!naming()) (void)content_->children().insert(1, comic_seek_);
+    } else if (comic_ == nullptr && there) {
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{comic_seek_, series_})
+            if (part->parent() == content_) (void)content_->children().remove(*part);
+    }
+
+    if (comic_ == nullptr) return;
+
+    comic_seek_->show();
+    series_->show(chosen_series(), comic_asking_);
+    picking_ = !comic_->order().empty();
+}
+
+// The section of what to search for that the item in the pane has: of a work, an album, a book or
+// comics;
 // none for one that is not sought.
 std::shared_ptr<tal::Node> ItemPane::seek_section() const {
     if (seeking_ != nullptr) return seek_;
 
     if (album_ != nullptr) return album_seek_;
+
+    if (comic_ != nullptr) return comic_seek_;
 
     return book_ != nullptr ? std::shared_ptr<tal::Node>{book_seek_} : nullptr;
 }
@@ -1391,8 +1498,21 @@ void ItemPane::show_release_tracks() {
 }
 
 // The release at `place` among the releases chosen (`ReleaseChosen`), or the edition there among
-// those of a book (`EditionChosen`), the cursor there; false when the pane lists neither.
+// those of a book (`EditionChosen`) or the series there (`SeriesChosen`), the cursor there; false
+// when the pane lists none.
 bool ItemPane::pick(std::size_t place) {
+    if (comic_ != nullptr) {
+        if (place >= comic_->order().size()) return true;
+
+        series_->results().current = place;
+
+        SeriesChosen series{comic_->found()[comic_->order()[place]], false};
+
+        notify(series);
+
+        return true;
+    }
+
     if (book_ != nullptr) {
         if (place >= book_->order().size()) return true;
 
@@ -1461,7 +1581,7 @@ void ItemPane::ask_comic(const Comic& known, bool several) {
 // The section of the name by hand in place of what to search for, the focus in it.
 void ItemPane::open_naming() {
     if (!naming()) {
-        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_, book_seek_})
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_, book_seek_, comic_seek_})
             if (part->parent() == content_) (void)content_->children().remove(*part);
 
         (void)content_->children().insert(1, manual_);
@@ -1487,6 +1607,7 @@ bool ItemPane::return_to_search() {
 void ItemPane::refocus_search() {
     if (seeking_ != nullptr) focus_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
     else if (album_ != nullptr) focus_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
+    else if (comic_ != nullptr) focus_soon(comic_->order().empty() ? static_cast<tal::Node&>(comic_seek_->series()) : series_->results());
     else if (book_ != nullptr) focus_soon(book_->order().empty() ? static_cast<tal::Node&>(book_seek_->title()) : editions_->results());
 }
 
@@ -1617,17 +1738,30 @@ std::optional<Identity> ItemPane::chosen_edition() const {
     return Identity{edition.source, edition.id};
 }
 
+// The series the comics in the pane are named by, by its number at its source; none while none is.
+std::optional<Identity> ItemPane::chosen_series() const {
+    if (!item_) return std::nullopt;
+
+    const Intake::Item& one = intake_->items()[*item_];
+
+    if (!one.comic || !one.comic->edition || *one.comic->edition >= one.comic->heard.editions.size()) return std::nullopt;
+
+    const ComicEdition& edition = one.comic->heard.editions[*one.comic->edition];
+
+    return Identity{edition.source, edition.id};
+}
+
 // The part of the pane that has the focus: the fields of the search, the results (or the releases),
 // or another.
 ItemPane::Part ItemPane::focused() const {
     const tal::Document* in = document();
     const tal::Node* at = in != nullptr ? in->focused() : nullptr;
 
-    if (at == &seek_->title() || at == &seek_->year() || at == &album_seek_->artist() || at == &album_seek_->album()) return Part::seek;
+    if (at == &seek_->title() || at == &seek_->year() || at == &album_seek_->artist() || at == &album_seek_->album() || at == &comic_seek_->series() || at == &comic_seek_->began()) return Part::seek;
 
     if (const std::vector<tal::Field*> sought = book_seek_->fields(); std::find(sought.begin(), sought.end(), at) != sought.end()) return Part::seek;
 
-    if (at == &results_->results() || at == &releases_->results() || at == &editions_->results()) return Part::results;
+    if (at == &results_->results() || at == &releases_->results() || at == &editions_->results() || at == &series_->results()) return Part::results;
 
     if (at == &episodes_->files()) return Part::episodes;
 
@@ -1649,6 +1783,12 @@ bool ItemPane::focus_search() {
 
     if (book_ != nullptr) {
         focus_soon(book_seek_->title());
+
+        return true;
+    }
+
+    if (comic_ != nullptr) {
+        focus_soon(comic_seek_->series());
 
         return true;
     }
@@ -1676,6 +1816,14 @@ void ItemPane::seek_typed(std::string typed) {
         book_->search_for(std::move(typed));
         book_seek_->show();
         focus_soon(book_seek_->title());
+
+        return;
+    }
+
+    if (comic_ != nullptr) {
+        comic_->search_for(std::move(typed));
+        comic_seek_->show();
+        focus_soon(comic_seek_->series());
 
         return;
     }
@@ -1732,6 +1880,10 @@ bool ItemPane::tab(bool back) {
         for (tal::Field* one : book_seek_->fields()) order.push_back(one);
 
         if (!book_->order().empty()) order.push_back(&editions_->results());
+    } else if (comic_ != nullptr) {
+        order = {&comic_seek_->series(), &comic_seek_->began()};
+
+        if (!comic_->order().empty()) order.push_back(&series_->results());
     } else if (seeking_ != nullptr) {
         order = {&seek_->title(), &seek_->year()};
 
@@ -1805,6 +1957,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
         seek_item(nullptr);
         seek_album(nullptr);
         seek_book(nullptr);
+        seek_comic(nullptr);
         show_episodes_pairing();
         heading_.clear();
         detail_.clear();
@@ -1827,13 +1980,14 @@ void ItemPane::show(std::optional<std::size_t> item) {
 
     const std::vector<SheetChip> chips = chips_of(intake, *item, bound, spinner_now(*this));
 
-    head_->show(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound), one->kept == Kept::none && one->known.book && one->known.albums == 0 ? &one->known : nullptr);
+    head_->show(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound), facts_of(*one));
     bar_->show(heading_, chips);
     show_picture(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
     seek_item(one);
     seek_album(one);
     seek_book(one);
+    seek_comic(one);
     show_episodes_pairing();
 
     if (one->kept == Kept::none && one->clash) show_clash(*one, offered);
@@ -2976,7 +3130,7 @@ tal::Task<void> ItemPane::fetch_picture(std::string key, bool disk) {
     tal::Bytes picture;
 
     try {
-        if (disk && comic(tal::Path{key}.name())) picture = co_await comic_cover(intake_->files(), tal::Path{key});
+        if (disk && twa::comic(tal::Path{key}.name())) picture = co_await comic_cover(intake_->files(), tal::Path{key});
         else if (disk) picture = (co_await intake_->files()->read(tal::Path{key})).value_or(tal::Bytes{});
         else picture = co_await picture_from(tal::Port<Web>{}, key);
     } catch (const tal::Trouble&) {

@@ -402,7 +402,8 @@ std::optional<ComicTold> comic_told(std::string_view text, int now) {
     const std::string manga = said("Manga");
     const auto counted = [](std::string number) { return number == "-1" ? std::string{} : std::move(number); };
 
-    return ComicTold{said("Series"), counted(said("Number")), counted(said("Volume")), said("Title"), tal::text::lowered(said("Format")), year_of(said("Year"), now), manga == "Yes" || manga == "YesAndRightToLeft"};
+    return ComicTold{said("Series"), counted(said("Number")), counted(said("Volume")), said("Title"), tal::text::lowered(said("Format")), year_of(said("Year"), now), manga == "Yes" || manga == "YesAndRightToLeft",
+                     said("Writer"), said("Penciller"), said("Publisher"), said("LanguageISO")};
 }
 
 // Whether `name` says itself that its number is of a volume: "v03", "tom 3", "Vol. 3".

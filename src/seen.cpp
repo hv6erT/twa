@@ -27,8 +27,8 @@ constexpr std::int64_t seen_music_version = 8;
 // say of it (8 since the description beside a book goes before its files).
 constexpr std::int64_t seen_books_version = 9;
 
-// The version of seen.json of a library of comics.
-constexpr std::int64_t seen_comics_version = 1;
+// The version of seen.json of a library of comics: 2 since a comic keeps whether it is a manga.
+constexpr std::int64_t seen_comics_version = 2;
 
 // The version of seen.json of a library that holds `holding`.
 std::int64_t version_for(Holding holding) { return holding == Holding::comics ? seen_comics_version : of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
@@ -131,6 +131,8 @@ tal::json::Value comics_saved(const ShelvedComics& one) {
 
         if (volume.guessed) each.put("guessed", true);
 
+        if (volume.manga) each.put("manga", true);
+
         all.push(std::move(each));
     }
 
@@ -179,6 +181,7 @@ ShelvedComics comics_kept(const tal::json::Value& record) {
             volume.pages = static_cast<std::size_t>(std::max<std::int64_t>(number_at(each, "pages").value_or(0), 0));
             volume.broken = yes_at(each, "broken");
             volume.guessed = yes_at(each, "guessed");
+            volume.manga = yes_at(each, "manga");
             made.all.push_back(std::move(volume));
         }
 

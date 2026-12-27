@@ -176,7 +176,10 @@ tal::Task<std::optional<ComicFound>> comic_read(tal::Port<tal::fs::Files> files,
             const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), static_cast<std::size_t>(most_told));
 
             if (const auto held = read.find(*told); held != read.end())
-                if (const std::optional<ComicTold> said_so = comic_told(tal::text::of(held->second), now)) made.comic = agreed(std::move(made.comic), *said_so, volume_marked(entry.where.stem()));
+                if (const std::optional<ComicTold> said_so = comic_told(tal::text::of(held->second), now)) {
+                    made.comic = agreed(std::move(made.comic), *said_so, volume_marked(entry.where.stem()));
+                    made.manga = said_so->manga;
+                }
         }
     } catch (const tal::Trouble& why) {
         if (!sure) co_return std::nullopt;
@@ -335,6 +338,20 @@ std::vector<Comic> comics_of(const Recognized& known) {
 
     if (known.comics)
         for (const ShelvedVolume& one : known.comics->all) made.push_back(one.comic);
+
+    return made;
+}
+
+// What the comics `known` of one series say of it to the sources (`comics_judged`).
+ComicClues comic_clues(const Recognized& known) {
+    ComicClues made;
+
+    if (!known.comics || known.comics->all.empty()) return made;
+
+    made.held = comics_of(known);
+    made.series = made.held.front().series;
+    made.began = made.held.front().began;
+    made.manga = std::any_of(known.comics->all.begin(), known.comics->all.end(), [](const ShelvedVolume& one) { return one.manga; });
 
     return made;
 }
@@ -557,7 +574,7 @@ tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Pa
     }
 
     for (ComicFound& one : found.all) {
-        ShelvedVolume volume{std::move(one.comic), under(root, one.entry.where), {}, capitals(one.ending), one.pages, one.broken, one.guessed};
+        ShelvedVolume volume{std::move(one.comic), under(root, one.entry.where), {}, capitals(one.ending), one.pages, one.broken, one.guessed, one.manga};
         Comic& comic = volume.comic;
 
         // "Thorgal 3 Trzech starców" is of the series the library has, and has a number then.
@@ -601,20 +618,45 @@ std::optional<Recognized> comics_retitled(Recognized known, const SeriesFolders&
 
     if (!as || !known.comics || known.comics->all.empty() || known.albums > 0) return std::nullopt;
 
+    std::vector<Comic> all = comics_of(known);
+
+    for (Comic& one : all) {
+        if (all.size() == 1) {
+            one = *as;
+        } else {
+            one.series = as->series;
+            one.began = as->began;
+        }
+    }
+
+    for (ShelvedVolume& one : known.comics->all) one.guessed = false;
+
+    Recognized made = comics_renamed(std::move(known), std::move(all), folders);
+
+    if (made.standing == Standing::deciding) made.standing = Standing::moving;
+
+    return made;
+}
+
+// The comics `known`, each now the one of `as` in its place, laid out anew among `folders`: one of
+// which nothing said which of its series it is stays so while it has no number.
+Recognized comics_renamed(Recognized known, std::vector<Comic> as, const SeriesFolders& folders) {
     ShelvedComics comics = std::move(*known.comics);
     const bool foldered = known.now != comics.all.front().from;
     std::vector<std::string> homes;
 
-    for (ShelvedVolume& one : comics.all) {
-        if (comics.all.size() == 1) {
-            one.comic = *as;
-        } else {
-            one.comic.series = as->series;
-            one.comic.began = as->began;
-        }
+    for (std::size_t at = 0; at < comics.all.size(); ++at) {
+        ShelvedVolume& one = comics.all[at];
 
-        one.guessed = false;
-        homes.push_back(folder_among(one.comic, folders));
+        one.guessed = one.guessed && as[at].form == ComicForm::alone;
+        one.comic = std::move(as[at]);
+
+        const std::string folder = one.comic.series.empty() ? std::string{} : folder_among(one.comic, folders);
+
+        // The library's own spelling of the series.
+        if (std::string named{undated(folder)}; !folder.empty() && folders.contains(series_key(named)) && series_key(named) == series_key(one.comic.series)) one.comic.series = std::move(named);
+
+        homes.push_back(folder);
     }
 
     place(comics.all, homes);
@@ -623,11 +665,7 @@ std::optional<Recognized> comics_retitled(Recognized known, const SeriesFolders&
 
     for (auto& [from, to] : comics.rest) to = home + "/" + to.substr(to.rfind('/') + 1);
 
-    Recognized made = comics_shelved(known.now, foldered, std::move(comics));
-
-    if (made.standing == Standing::deciding) made.standing = Standing::moving;
-
-    return made;
+    return comics_shelved(known.now, foldered, std::move(comics));
 }
 
 // The comic `known`, a single one, beside another of its number there: with " (N)" after its name.
@@ -669,7 +707,7 @@ tal::Task<std::vector<ShelvedVolume>> volumes_there(tal::Port<tal::fs::Files> fi
 
             const std::string place = under(root, one.where);
 
-            made.push_back(ShelvedVolume{comic_named(one.where.stem(), folder, now), place, place, capitals(tal::text::lowered(one.where.extension())), 0, false, false});
+            made.push_back(ShelvedVolume{comic_named(one.where.stem(), folder, now), place, place, capitals(tal::text::lowered(one.where.extension())), 0, false, false, false});
         }
     } catch (const tal::Trouble&) {
     }
@@ -715,6 +753,30 @@ tal::Task<tal::Bytes> comic_cover(tal::Port<tal::fs::Files> files, tal::Path whe
     co_return tal::Bytes{};
 }
 
+// What the ComicInfo.xml of the comic at `where` says; none without one, or where it cannot be
+// read.
+tal::Task<std::optional<ComicTold>> comic_info(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
+    try {
+        const std::optional<Unbound> opened = co_await unbound(files, where);
+
+        if (!opened) co_return std::nullopt;
+
+        std::vector<std::size_t> wanted;
+
+        for (std::size_t at = 0; at < opened->listed->members.size(); ++at)
+            if (tal::text::lowered(opened->listed->members[at].stored) == "comicinfo.xml" && opened->listed->members[at].size <= most_told) wanted.push_back(at);
+
+        if (wanted.empty()) co_return std::nullopt;
+
+        const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), static_cast<std::size_t>(most_told));
+
+        if (!read.empty()) co_return comic_told(tal::text::of(read.begin()->second), now);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return std::nullopt;
+}
+
 // How many pages the comic at `where` has and how large they are: the middle one in width of the
 // first, the one half way and the last. Nothing for a PDF but its pages, nor for what cannot be
 // opened.
@@ -756,6 +818,57 @@ tal::Task<ComicPages> comic_pages(tal::Port<tal::fs::Files> files, tal::Path whe
         if (!sizes.empty()) std::tie(made.wide, made.high) = sizes[sizes.size() / 2];
     } catch (const tal::Trouble&) {
     }
+
+    co_return made;
+}
+
+// The comics `entry` is, a file or the folder of a series of the library at `root`, as their card
+// shows them: a file read whole (what its ComicInfo.xml says, its pages), a folder by the names in
+// it, so that a long series costs one listing; none for what is no comic and for a folder that
+// holds none itself.
+tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, int now) {
+    if (!entry.where.within(root) || entry.where.same(root)) co_return std::nullopt;
+
+    ComicThere made;
+
+    if (folder_like(entry)) {
+        const tal::Path above = entry.where.parent();
+        ShelvedComics comics;
+
+        comics.all = co_await volumes_there(files, above, std::string{entry.where.name()}, now);
+
+        if (comics.all.empty()) co_return std::nullopt;
+
+        made.first = above / comics.all.front().from;
+        made.known = comics_shelved(std::string{entry.where.name()}, true, std::move(comics));
+        made.first = above / made.known.comics->all.front().from;
+
+        co_return made;
+    }
+
+    if (!comic(entry.where.name())) co_return std::nullopt;
+
+    std::vector<std::string> names;
+    std::vector<tal::fs::Entry> read;
+    Decisions decisions;
+
+    for (tal::Path up = entry.where.parent(); up.within(root) && !up.same(root); up = up.parent()) names.insert(names.begin(), std::string{up.name()});
+
+    try {
+        if (const std::optional<tal::Bytes> kept = co_await files->read(root / den / decisions_file)) decisions = decisions_read(tal::text::of(*kept));
+    } catch (const tal::Trouble&) {
+    }
+
+    ComicsFound found = comics_decided(co_await comics_read(files, entry, std::move(names), now, read), root, decisions, now);
+
+    if (found.all.empty()) co_return std::nullopt;
+
+    SeriesFolders there = co_await series_folders(files, root, now);
+
+    made.first = entry.where;
+    made.known = co_await comics_recognized(files, root, entry, std::move(found), std::make_shared<SeriesFolders>(std::move(there)), now);
+    made.told = co_await comic_info(files, entry.where, now);
+    made.pages = co_await comic_pages(files, entry.where);
 
     co_return made;
 }

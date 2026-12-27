@@ -32,7 +32,8 @@ A file manager for the terminal that keeps libraries of films and music in order
   National Library of Poland, the cover and the description beside the book, the tags of the
   recordings and the metadata in EPUB files corrected on demand.
 - **Libraries of comics.** Volumes, issues and manga in the layout Kavita and Komga read, named by
-  `ComicInfo.xml` or by their files, with the volumes a series misses shown in its folder.
+  `ComicInfo.xml` or by their files, with the volumes a series misses shown in its folder; titles
+  and numbers from the National Library of Poland, AniList (manga) and Comic Vine (with a key).
 - **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
   seconds and, opened again, reads only what changed.
 - English and Polish, skins, keys of your own, the layout kept between runs.
@@ -118,6 +119,7 @@ holds come with their own licences (`licences/`), shown whole under Help → Abo
 Data of films: TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB),
 Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList, IMDb (Information courtesy of IMDb
 (https://www.imdb.com). Used with permission.). Data of music: MusicBrainz (CC0), AcoustID, the
-Cover Art Archive. Data of books: the National Library of Poland (CC0), Open Library.
+Cover Art Archive. Data of books: the National Library of Poland (CC0), Open Library. Data of
+comics: the National Library of Poland (CC0), AniList, Comic Vine.
 
 Co-written by Claude AI (made by Anthropic).

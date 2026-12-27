@@ -228,7 +228,11 @@ add_library(twa-core STATIC
   src/epubs.cpp
   src/booksources.cpp
   src/comicintake.cpp
+  src/comiccard.cpp
+  src/comiceditions.cpp
   src/comics.cpp
+  src/comicsources.cpp
+  src/marc.cpp
   src/comicshelf.cpp
   src/playlists.cpp
   src/albums.cpp
@@ -588,7 +592,7 @@ twa_warned(twa-names)
 if(TWA_TESTS)
   # What the trials share (test/common/): the desk they work on, the runner's main, and the files
   # they carry, compiled once for every program of trials.
-  add_library(twa-trials OBJECT test/common/desk.cpp test/common/main.cpp)
+  add_library(twa-trials OBJECT test/common/desk.cpp test/common/main.cpp test/common/samples.cpp)
   target_include_directories(twa-trials PUBLIC test/common "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-trials")
   target_link_libraries(twa-trials PUBLIC twa-core tal-testing tal-scene)
   twa_warned(twa-trials)

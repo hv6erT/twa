@@ -20,6 +20,8 @@
 
 #include "about.hpp"
 #include "bookcard.hpp"
+#include "comiccard.hpp"
+#include "comicsources.hpp"
 #include "hearing.hpp"
 #include "imdbsource.hpp"
 #include "reviewreading.hpp"
@@ -189,6 +191,7 @@ void Screen::show_listing() {
     const std::vector<std::shared_ptr<Source>> sources = consulted(Subject::films);
     const std::vector<std::shared_ptr<Source>> music = consulted(Subject::music);
     const std::vector<std::shared_ptr<Source>> books = consulted(Subject::books);
+    const std::vector<std::shared_ptr<Source>> comics = consulted(Subject::comics);
 
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
@@ -203,6 +206,8 @@ void Screen::show_listing() {
             album->consult(music);
         } else if (auto* book = dynamic_cast<BookCard*>(one)) {
             book->consult(books);
+        } else if (auto* comic = dynamic_cast<ComicCard*>(one)) {
+            comic->consult(comics);
         }
 }
 
@@ -490,15 +495,17 @@ void Screen::follow_imdb_fetch() {
         if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->suggestions() != nullptr) reading->suggestions()->take_crew();
 }
 
-// The window of the key of the source `source` (TMDB, AcoustID): a key given is checked with the
-// source, then goes to the system's store (`tal::Secrets`) and the window closes, the options
-// showing it kept; one the source or the store refuses keeps the window open, saying why. "Forget
-// the key" takes it out of the store.
+// The window of the key of the source `source` (TMDB, AcoustID, Comic Vine): a key given is checked
+// with the source, then goes to the system's store (`tal::Secrets`) and the window closes, the
+// options showing it kept; one the source or the store refuses keeps the window open, saying why.
+// "Forget the key" takes it out of the store.
 void Screen::ask_key(std::string source) {
     const std::string store{tal::Port<tal::Secrets>{}->store()};
-    const bool hearing = source == "acoustid";
-    const KeyAbout about{source_named(source), std::string{hearing ? acoustid_secret : tmdb_secret}, hearing ? said::sources::key_label_acoustid() : said::sources::key_label(),
-                         hearing ? said::sources::key_free_acoustid() : said::sources::key_free()};
+    KeyAbout about{source_named(source), std::string{tmdb_secret}, said::sources::key_label(), said::sources::key_free()};
+
+    if (source == "acoustid") about = KeyAbout{source_named(source), std::string{acoustid_secret}, said::sources::key_label_acoustid(), said::sources::key_free_acoustid()};
+    else if (source == "comicvine") about = KeyAbout{source_named(source), std::string{comicvine_secret}, said::sources::key_label_comicvine(), said::sources::key_free_comicvine()};
+
     auto form = std::make_shared<KeyForm>(store == "file" ? said::sources::file_named() : store, about);
     const std::weak_ptr<KeyForm> held = form;
 
@@ -513,20 +520,21 @@ void Screen::ask_key(std::string source) {
 
 // Keeps `key` as the key of the source `source` in the system's store, `checked` with the source
 // first (TMDB: the authentication of its API; AcoustID: a lookup it refuses only for a key it does
-// not know), or forgets it without one; the window `form` closes once that went, or says why it
-// did not: the source refusing the key (nothing kept), or not reached (the key may be saved
-// without checking).
+// not know; Comic Vine: a search), or forgets it without one, a source off for want of it turned
+// on; the window `form` closes once that went, or says why it did not: the source refusing the key
+// (nothing kept), or not reached (the key may be saved without checking).
 tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked) {
     std::string trouble;
     const bool hearing = source == "acoustid";
-    const std::string secret{hearing ? acoustid_secret : tmdb_secret};
+    const bool drawn = source == "comicvine";
+    const std::string secret{hearing ? acoustid_secret : drawn ? comicvine_secret : tmdb_secret};
 
     if (key && checked) {
         tal::net::Response answer;
         std::string unreached;
 
         try {
-            answer = co_await tal::Port<Web>{}->fetched(hearing ? AcoustidSource::checking(*key) : TmdbSource::checking(*key));
+            answer = co_await tal::Port<Web>{}->fetched(hearing ? AcoustidSource::checking(*key) : drawn ? ComicVineSource::checking(*key) : TmdbSource::checking(*key));
         } catch (const tal::Trouble& why) {
             unreached = why.what();
         }
@@ -535,6 +543,7 @@ tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source
 
         if (unreached.empty()) {
             if (hearing) kept = AcoustidSource::accepted(answer);
+            else if (drawn) kept = ComicVineSource::accepted(answer);
             else if (answer.status == 200) kept = true;
             else if (answer.status == 401 || answer.status == 403) kept = false;
         }
@@ -573,16 +582,19 @@ tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source
 
     if (window != nullptr) window->close();
 
+    // A key was given for a source that was off for want of it.
+    if (key && (hearing || drawn)) options_->turn_on(source);
+
     options_->tell_touched();
 }
 
 // What the source says of a key it refuses in `answer`: TMDB's "status_message", AcoustID's
-// "error" with its "message"; or nothing.
+// "error" with its "message", Comic Vine's "error"; or nothing.
 std::string Screen::refusal_of(const tal::net::Response& answer) {
     try {
         const tal::json::Value said = tal::json::parsed(tal::text::of(answer.body));
         const tal::json::Value* error = said.kind() == tal::json::Kind::object ? said.find("error") : nullptr;
-        const tal::json::Value* message = error != nullptr && error->kind() == tal::json::Kind::object ? error->find("message") : said.kind() == tal::json::Kind::object ? said.find("status_message") : nullptr;
+        const tal::json::Value* message = error != nullptr && error->kind() == tal::json::Kind::object ? error->find("message") : error != nullptr ? error : said.kind() == tal::json::Kind::object ? said.find("status_message") : nullptr;
 
         if (message != nullptr && message->kind() == tal::json::Kind::string) return message->string();
     } catch (const tal::Trouble&) {

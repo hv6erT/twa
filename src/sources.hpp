@@ -15,6 +15,7 @@
 #include "tal/task.hpp"
 
 #include "albums.hpp"
+#include "comiceditions.hpp"
 #include "editions.hpp"
 #include "evidence.hpp"
 #include "hearing.hpp"
@@ -121,9 +122,9 @@ private:
     std::vector<tal::Pending<void>> waiting_;
 };
 
-enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies, books };
+enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies, books, comics };
 
-enum class Subject { films, music, books };
+enum class Subject { films, music, books, comics };
 
 class Source {
 public:
@@ -168,6 +169,8 @@ public:
     [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
 
     [[nodiscard]] virtual tal::Task<std::vector<BookEdition>> books(BookAsked asked);
+
+    [[nodiscard]] virtual tal::Task<std::vector<ComicEdition>> comics(std::string series);
 
 protected:
     [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;

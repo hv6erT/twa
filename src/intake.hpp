@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -22,6 +23,7 @@
 #include "incoming.hpp"
 #include "library.hpp"
 #include "books.hpp"
+#include "comiceditions.hpp"
 #include "booktags.hpp"
 #include "editions.hpp"
 #include "inquiry.hpp"
@@ -117,6 +119,15 @@ struct BookInquired {
     bool done = false;
 };
 
+struct ComicInquired {
+    ComicClues clues{};
+    ComicsHeard heard{};
+    ComicsJudged judged{};
+    std::optional<std::size_t> edition{};
+    std::optional<ComicEdition> wanted{};
+    bool done = false;
+};
+
 [[nodiscard]] bool recognizable_in(const tal::fs::Entry& one, Holding holding);
 
 [[nodiscard]] std::optional<int> alone_at(std::vector<double> shares, int threshold);
@@ -155,6 +166,7 @@ public:
         std::vector<Redescribed> redescribed{};
         std::optional<AlbumInquired> album{};
         std::optional<BookInquired> book{};
+        std::optional<ComicInquired> comic{};
         std::optional<std::chrono::seconds> whole{};
         std::string same_at{};
         Settling twinning = Settling::discard;
@@ -287,6 +299,8 @@ public:
 
     [[nodiscard]] bool choose_edition(std::size_t item, BookEdition edition);
 
+    [[nodiscard]] bool choose_series(std::size_t item, ComicEdition edition);
+
     [[nodiscard]] std::shared_ptr<Inquiry> item_inquiry();
 
     [[nodiscard]] std::optional<std::size_t> next_open(std::size_t after) const;
@@ -316,6 +330,16 @@ private:
     [[nodiscard]] tal::Task<void> gather_comics();
 
     void note_comic_decision(const Item& one);
+
+    [[nodiscard]] bool asks_comic(const Item& one) const;
+
+    void ask_comic(std::size_t item);
+
+    [[nodiscard]] tal::Task<void> inquire_comics();
+
+    void take_series(std::size_t item, ComicInquired made);
+
+    bool apply_series(std::size_t item, std::size_t edition, bool chosen);
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item) const;
 
@@ -452,6 +476,8 @@ private:
     std::vector<std::shared_ptr<Source>> item_sources_;
     std::shared_ptr<Inquiry> item_inquiry_;
     std::size_t books_heard_ = 0;
+    std::deque<std::size_t> comics_asked_;
+    bool asking_comics_ = false;
     std::map<std::string, std::pair<std::vector<Poster>, std::string>> pictured_;
     std::map<std::string, std::pair<std::optional<tal::Bytes>, std::string>> drawn_;
     std::map<std::string, std::pair<std::optional<Details>, std::string>> described_;

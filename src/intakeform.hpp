@@ -185,6 +185,8 @@ private:
 
     void name_by_edition(const BookEdition& edition, bool next);
 
+    void name_by_series(const ComicEdition& edition, bool next);
+
     void move_onward(std::size_t item);
 
     void name_by_hand(const std::string& text);

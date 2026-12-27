@@ -824,4 +824,122 @@ void BookSeeking::tell_part(SeekingChanged::Part part) {
     bell_.ring(told);
 }
 
+// The seeking of the series of comics of which the disk says `clues`, asked through `inquiry`
+// (`Inquiry::comics`); what the sources said of it already (`heard`, when they were asked) is what
+// it has found, unasked.
+ComicSeeking::ComicSeeking(ComicClues clues, std::shared_ptr<Inquiry> inquiry, std::optional<ComicsHeard> heard) : clues_(std::move(clues)), inquiry_(std::move(inquiry)) {
+    if (!heard) return;
+
+    answered_ = true;
+    heard_ = std::move(*heard);
+    weigh();
+}
+
+// What is typed set: the sources are asked by the name of the series once the typing rests
+// (`search_after_rest`); the year it began only weighs what they gave.
+void ComicSeeking::take_typed(std::string series, std::optional<int> began) {
+    const bool asked = series != clues_.series;
+
+    if (!asked && began == clues_.began) return;
+
+    clues_.series = std::move(series);
+    clues_.began = began;
+
+    if (!asked) {
+        weigh();
+        tell_part(SeekingChanged::Part::results);
+
+        return;
+    }
+
+    pauses_.cancel();
+    pauses_.run(search_after_rest());
+}
+
+// Asks the sources once the typing rested for a while.
+tal::Task<void> ComicSeeking::search_after_rest() {
+    co_await tal::after(typing_rest);
+
+    search();
+}
+
+// Asks the sources at once (`ask_sources`), unless a search is under way: that one is asked once more
+// after it ends. Nothing without a name.
+void ComicSeeking::search() {
+    pauses_.cancel();
+
+    if (clues_.series.empty()) return;
+
+    if (searching_) {
+        wanted_ = true;
+
+        return;
+    }
+
+    searching_ = true;
+    wanted_ = false;
+    tell_part(SeekingChanged::Part::asking);
+    searches_.run(ask_sources());
+}
+
+// The name typed set to `typed` and searched at once (`search`).
+void ComicSeeking::search_for(std::string typed) {
+    clues_.series = std::move(typed);
+    search();
+}
+
+// Asks the sources the series of the name typed, again while more was typed meanwhile, then keeps
+// the answers in the library and weighs them.
+tal::Task<void> ComicSeeking::ask_sources() {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    ComicsHeard made;
+
+    do {
+        wanted_ = false;
+
+        try {
+            tal::Task<ComicsHeard> asking_now = asking->comics(clues_.series);
+
+            made = co_await std::move(asking_now);
+        } catch (const tal::Trouble& why) {
+            made = ComicsHeard{};
+            made.why = why.what();
+        }
+    } while (wanted_);
+
+    try {
+        tal::Task<void> keeping = asking->keep();
+
+        co_await std::move(keeping);
+    } catch (const tal::Trouble&) {
+    }
+
+    searching_ = false;
+    answered_ = true;
+    ++searches_made_;
+    heard_ = std::move(made);
+    weigh();
+    tell_part(SeekingChanged::Part::results);
+}
+
+// Weighs what was found by what is typed (`comics_judged`), in order of what speaks for it, the
+// first `most_editions` of them.
+void ComicSeeking::weigh() {
+    judged_ = comics_judged(clues_, heard_.editions);
+    order_.clear();
+
+    for (std::size_t at = 0; at < heard_.editions.size(); ++at) order_.push_back(at);
+
+    std::stable_sort(order_.begin(), order_.end(), [this](std::size_t one, std::size_t other) { return judged_.certainties[one] > judged_.certainties[other]; });
+
+    if (order_.size() > most_editions) order_.resize(most_editions);
+}
+
+// Tells that the part `part` changed.
+void ComicSeeking::tell_part(SeekingChanged::Part part) {
+    SeekingChanged told{part};
+
+    bell_.ring(told);
+}
+
 }

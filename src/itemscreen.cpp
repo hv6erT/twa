@@ -464,9 +464,11 @@ tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
 }
 
 // The sources asked while what comes into a library that holds `holding`, or its review, is weighed
-// item by item: of music and of books; those of films its recognition asks.
+// item by item: of music, of books and of comics; those of films its recognition asks.
 std::vector<std::shared_ptr<Source>> Screen::asked_when_weighed(Holding holding) const {
     if (holding == Holding::music) return consulted(Subject::music);
+
+    if (holding == Holding::comics) return consulted(Subject::comics);
 
     return of_books(holding) ? consulted(Subject::books) : std::vector<std::shared_ptr<Source>>{};
 }

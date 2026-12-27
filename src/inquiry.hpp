@@ -16,6 +16,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "comiceditions.hpp"
 #include "evidence.hpp"
 #include "editions.hpp"
 #include "sources.hpp"
@@ -102,6 +103,15 @@ struct BooksHeard {
     friend bool operator==(const BooksHeard&, const BooksHeard&) = default;
 };
 
+struct ComicsHeard {
+    std::vector<ComicEdition> editions{};
+    std::vector<std::pair<std::string, std::size_t>> answered{};
+    std::vector<std::string> silent{};
+    std::string why{};
+
+    friend bool operator==(const ComicsHeard&, const ComicsHeard&) = default;
+};
+
 class Inquiry {
 public:
     Inquiry(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::shared_ptr<Source>> sources, tal::Port<tal::Clock> clock = {});
@@ -144,6 +154,8 @@ public:
     [[nodiscard]] tal::Task<std::vector<StudioAlbum>> discography(std::string artist, std::chrono::days fresh);
 
     [[nodiscard]] tal::Task<BooksHeard> books(BookAsked asked);
+
+    [[nodiscard]] tal::Task<ComicsHeard> comics(std::string series);
 
     [[nodiscard]] tal::Task<void> keep();
 

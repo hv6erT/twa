@@ -578,14 +578,31 @@ Kolumna „Nr” pokazuje numer, a „Zawartość” liczbę tomów i to, czego 
 taka seria ma znak „!”. W folderze serii brakujące tomy mają własne wiersze, gdy pliki stoją według
 nazwy albo numeru. Kursor je omija i nie liczą się do pozycji.
 
-Nowe tomy jednej serii wchodzą jako jedna pozycja, niezależnie od liczby plików. Tom, który już jest,
-stoi osobno: okno porównuje format, liczbę stron i ich rozmiar, a twa proponuje większe strony. Enter
-nadaje nazwę ręcznie: serię, numer (3 to tom, #12 zeszyt, SP1 dodatek), tytuł i rok; dla kilku tomów
-naraz zmienia samą serię.
+Nowe tomy jednej serii wchodzą jako jedna pozycja, niezależnie od liczby plików. Osobno stoi tom,
+który już jest, i komiks, o którym plik mówi tylko tytuł, bez numeru. Przy tomie, który już jest,
+okno porównuje format, liczbę stron i ich rozmiar, a twa proponuje większe strony. Alt+R nadaje
+nazwę ręcznie (bez źródeł także Enter): serię, numer (3 to tom, #12 zeszyt, SP1 dodatek), tytuł i
+rok; dla kilku tomów naraz zmienia samą serię.
+
+Przy wrzucaniu twa pyta o serię Bibliotekę Narodową (polskie wydania) i AniList (manga); wysyła samą
+nazwę serii. Trzecie źródło, Comic Vine (zeszyty i albumy, głównie po angielsku), wymaga własnego
+klucza i jest na początku wyłączone; włącza się je w Opcje → Biblioteka → Źródła, a klucz trzyma
+system. Danych Comic Vine wolno używać tylko niekomercyjnie.
+
+Ze źródła przychodzi to, czego nie ma w pliku: tytuł po numerze i numer po tytule. Gdy wydania
+numerują tom różnie, komiks czeka na decyzję, a panel pokazuje te numery. Pisownię serii zmienia
+sama tylko Biblioteka Narodowa. W panelu serie stoją od najbardziej zgodnej: cyfra albo Enter
+wybiera serię dla wszystkich tomów pozycji, a pola „Seria” i „Od roku” szukają innej. Nazwa nadana z
+ręki zostaje.
+
+Alt+I na komiksie otwiera jego kartę: okładkę, czyli pierwszą stronę, strony i ich rozmiar, to, co
+mówi `ComicInfo.xml`, a po strzałce to, co wie źródło. Na folderze serii karta pokazuje autorów,
+brakujące tomy z tytułami i do którego tomu źródło zna serię.
 
 Przegląd (Alt+U) zgłasza złe miejsce albo nazwę, luki i powtórzenia w numeracji, uszkodzone archiwa
-i śmieci. W ustawieniach Kavity i Komgi warto wykluczyć folder `.twa`, żeby serwer nie czytał kosza
-biblioteki.
+i śmieci. O źródła pyta tylko przy seriach do rozstrzygnięcia albo przeniesienia, a plikom na swoim
+miejscu nie dopisuje tytułów. W ustawieniach Kavity i Komgi warto wykluczyć folder `.twa`, żeby
+serwer nie czytał kosza biblioteki.
 
 ## Opcje
 

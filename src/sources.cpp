@@ -100,6 +100,9 @@ constexpr std::int64_t release_in_cinemas = 3;
 constexpr int most_waits = 3;
 constexpr std::chrono::milliseconds usual_wait{2000};
 
+// The longest a source may ask to be waited for; one that asks for more is taken to be busy.
+constexpr std::chrono::milliseconds longest_wait{120000};
+
 // What Wikidata says a film or a series is (P31): films, short films, films for television; series,
 // miniseries, series of anime.
 constexpr std::array<std::string_view, 4> film_classes{"Q11424", "Q24862", "Q506240", "Q20650540"};
@@ -401,6 +404,8 @@ tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) 
                 if (fault == std::errc{} && end == after->data() + after->size()) wait = std::chrono::seconds{std::max(seconds, 0)};
             }
 
+            if (wait > longest_wait) throw tal::Trouble{tal::Kind::busy, std::string{id()} + ": " + std::to_string(got.status), one.url.host, got.status};
+
             pace.hold(wait);
 
             continue;
@@ -519,6 +524,13 @@ tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
 tal::Task<std::vector<BookEdition>> Source::books(BookAsked) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no books"};
     co_return std::vector<BookEdition>{};
+}
+
+// The series of comics of the name `series` the source knows: unsupported by a source that knows no
+// comics.
+tal::Task<std::vector<ComicEdition>> Source::comics(std::string) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no comics"};
+    co_return std::vector<ComicEdition>{};
 }
 
 // TMDB offers the details, episodes, posters and backgrounds of films and series, their

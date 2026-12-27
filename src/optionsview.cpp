@@ -15,6 +15,7 @@
 #include "tal/text.hpp"
 #include "tal/views.hpp"
 
+#include "comicsources.hpp"
 #include "console.hpp"
 #include "founding.hpp"
 #include "hearing.hpp"
@@ -1492,12 +1493,12 @@ private:
     tal::Scope works_;
 };
 
-// The sources of the data (`Options::sources`), those of films, of music and of books each in a
-// group, in their order of precedence: each with its box, what it gives and how it stands (for TMDB and
-// AcoustID whether the system keeps the key, for AcoustID whether fpcalc is beside the program);
-// dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places within their group, Space
-// or a click on the box or the name turns one on or off, Enter on TMDB and AcoustID asks for its key
-// (`OptionAsked`). Where the keys are kept is said under them.
+// The sources of the data (`Options::sources`), those of films, of music, of books and of comics
+// each in a group, in their order of precedence: each with its box, what it gives and how it stands
+// (for TMDB, Comic Vine and AcoustID whether the system keeps the key, for AcoustID whether fpcalc
+// is beside the program); dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places
+// within their group, Space or a click on the box or the name turns one on or off, Enter on one
+// with a key asks for it (`OptionAsked`). Where the keys are kept is said under them.
 class OptionsView::Sources : public Part {
 public:
     explicit Sources(OptionsCard& card) : Part(card, true) {
@@ -1505,8 +1506,8 @@ public:
 
         for (const std::string_view id : source_ids) named = std::max(named, tal::text::width(std::string{grip} + "[x] " + source_named(id)));
 
-        for (const Subject subject : {Subject::films, Subject::music, Subject::books}) {
-            OptionGroup& kind = group(subject == Subject::films ? said::options::films() : subject == Subject::music ? said::options::music() : said::options::books());
+        for (const Subject subject : {Subject::films, Subject::music, Subject::books, Subject::comics}) {
+            OptionGroup& kind = group(subject == Subject::films ? said::options::films() : subject == Subject::music ? said::options::music() : subject == Subject::books ? said::options::books() : said::options::comics());
             Shown& one = shown_[static_cast<std::size_t>(subject)];
 
             one.table = &kind.children().add<RowsTable>(one.rows, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start},
@@ -1541,7 +1542,7 @@ public:
 
                 const std::string& id = all[one.ids[what.row]].id;
 
-                if (id == "tmdb" || id == "acoustid") card_.ask(OptionAsked::What::secret, id);
+                if (id == "tmdb" || id == "acoustid" || id == "comicvine") card_.ask(OptionAsked::What::secret, id);
                 else if (id == "imdb") card_.ask(OptionAsked::What::imdb, id);
             }));
         }
@@ -1580,12 +1581,14 @@ private:
     [[nodiscard]] static Subject subject_of(std::string_view id) {
         if (id == "bn" || id == "openlibrary") return Subject::books;
 
+        if (id == "bn-comics" || id == "anilist-manga" || id == "comicvine") return Subject::comics;
+
         return id == "musicbrainz" || id == "acoustid" || id == "coverart" ? Subject::music : Subject::films;
     }
 
     // Shows the sources: "⠿ ■ TMDB", what it gives, how it stands.
     void show_sources() {
-        std::array<std::vector<std::vector<tal::Entry>>, 3> rows;
+        std::array<std::vector<std::vector<tal::Entry>>, 4> rows;
         const std::vector<SourceOption> all = options().sources();
 
         for (Shown& one : shown_) one.ids.clear();
@@ -1605,6 +1608,9 @@ private:
             else if (one.id == "acoustid") gives = said::sources::gives_acoustid();
             else if (one.id == "bn") gives = said::sources::gives_bn();
             else if (one.id == "openlibrary") gives = said::sources::gives_openlibrary();
+            else if (one.id == "bn-comics") gives = said::sources::gives_bn_comics();
+            else if (one.id == "anilist-manga") gives = said::sources::gives_anilist_manga();
+            else if (one.id == "comicvine") gives = said::sources::gives_comicvine();
             else gives = said::sources::gives_imdb();
 
             std::string state = one.on ? said::sources::on() : said::sources::off();
@@ -1612,6 +1618,16 @@ private:
             bool on = one.on;
 
             if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
+
+            if (one.id == "comicvine") {
+                on = one.on && vine_keyed_ == true;
+
+                if (!vine_keyed_) state = said::sources::unkeyed();
+                else if (!*vine_keyed_) state = said::sources::no_key();
+                else if (one.on) state = said::sources::keyed();
+
+                if (vine_keyed_ == false) marked = "warn";
+            }
 
             if (one.id == "imdb") {
                 const ImdbState& imdb = options().imdb();
@@ -1646,8 +1662,8 @@ private:
         for (std::size_t at = 0; at < shown_.size(); ++at) shown_[at].rows->set(std::move(rows[at]));
     }
 
-    // Whether the system keeps the keys of TMDB and of AcoustID, none when its store cannot be asked
-    // (each key wiped at once); and whether fpcalc is beside the program.
+    // Whether the system keeps the keys of TMDB, of AcoustID and of Comic Vine, none when its store
+    // cannot be asked (each key wiped at once); and whether fpcalc is beside the program.
     tal::Task<void> ask_keys() {
         const auto kept = [](std::string_view secret) -> tal::Task<std::optional<bool>> {
             try {
@@ -1665,12 +1681,14 @@ private:
 
         keyed_ = co_await kept(tmdb_secret);
         heard_keyed_ = co_await kept(acoustid_secret);
+        vine_keyed_ = co_await kept(comicvine_secret);
         fpcalc_ = co_await fpcalc_present();
         show_sources();
     }
 
     // Space (or a click on its box) on the source `at` of all: turned on or off; AcoustID only with
-    // fpcalc beside the program, and without its key the window of the key comes first.
+    // fpcalc beside the program; without the key of AcoustID or Comic Vine the window of the key
+    // comes first.
     void switch_source(std::size_t at) {
         const std::vector<SourceOption> all = options().sources();
 
@@ -1684,13 +1702,20 @@ private:
             }
         }
 
+        if (at < all.size() && all[at].id == "comicvine" && vine_keyed_ == false && !all[at].on) {
+            card_.ask(OptionAsked::What::secret, "comicvine");
+
+            return;
+        }
+
         (void)options().switch_source(at);
     }
 
-    std::array<Shown, 3> shown_;
+    std::array<Shown, 4> shown_;
     std::string glyphs_;
     std::optional<bool> keyed_;
     std::optional<bool> heard_keyed_;
+    std::optional<bool> vine_keyed_;
     std::optional<bool> fpcalc_;
     tal::Scope keys_;
 };

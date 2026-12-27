@@ -273,4 +273,63 @@ private:
     tal::Scope searches_;
 };
 
+class ComicSeeking {
+public:
+    ComicSeeking(ComicClues clues, std::shared_ptr<Inquiry> inquiry, std::optional<ComicsHeard> heard);
+
+    ComicSeeking(const ComicSeeking&) = delete;
+    ComicSeeking& operator=(const ComicSeeking&) = delete;
+
+    [[nodiscard]] const ComicClues& clues() const { return clues_; }
+
+    [[nodiscard]] const std::shared_ptr<Inquiry>& inquiry() const { return inquiry_; }
+
+    [[nodiscard]] bool searching() const { return searching_; }
+
+    [[nodiscard]] std::size_t searches() const { return searches_made_; }
+
+    [[nodiscard]] bool answered() const { return answered_; }
+
+    [[nodiscard]] const ComicsHeard& heard() const { return heard_; }
+
+    [[nodiscard]] const std::vector<ComicEdition>& found() const { return heard_.editions; }
+
+    [[nodiscard]] const ComicsJudged& judged() const { return judged_; }
+
+    [[nodiscard]] const std::vector<std::size_t>& order() const { return order_; }
+
+    void take_typed(std::string series, std::optional<int> began);
+
+    void search();
+
+    void search_for(std::string typed);
+
+    template <typename E>
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
+
+private:
+    [[nodiscard]] tal::Task<void> search_after_rest();
+
+    [[nodiscard]] tal::Task<void> ask_sources();
+
+    void weigh();
+
+    void tell_part(SeekingChanged::Part part);
+
+    ComicClues clues_;
+    std::shared_ptr<Inquiry> inquiry_;
+    ComicsHeard heard_;
+    ComicsJudged judged_;
+    std::vector<std::size_t> order_;
+    bool searching_ = false;
+    bool wanted_ = false;
+    bool answered_ = false;
+    std::size_t searches_made_ = 0;
+    tal::Bell bell_;
+    tal::Scope pauses_;
+    tal::Scope searches_;
+};
+
 }

@@ -329,13 +329,13 @@ Bound Intake::bound(std::size_t item) const {
 bool Intake::recognizing() const { return surveying_ || examining_ > 0 || inquiring_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
 
 // Whether the item `item` waits to be known: read from the disk still, or to be asked of the
-// sources while they are asked, or its album or book asked of them.
+// sources while they are asked, or its album, book or comics asked of them.
 bool Intake::waiting(std::size_t item) const {
     if (item >= items_.size() || items_[item].kept != Kept::none) return false;
 
     const Item& one = items_[item];
 
-    return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done) || (one.book && !one.book->done && !one.book->behind);
+    return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done) || (one.book && !one.book->done && !one.book->behind) || (one.comic && !one.comic->done);
 }
 
 // The item `item` under review going whole into the library's trash as it is put right (`on`), or
@@ -652,6 +652,8 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     if (one.album) one.album->release.reset();
 
     if (one.book) one.book->edition.reset();
+
+    if (one.comic) one.comic->edition.reset();
 
     one.clash.reset();
     examine(item);
@@ -1000,6 +1002,8 @@ void Intake::take_recognized() {
             ++inquiring_;
             works_.run(inquire_album(at));
         }
+
+        if (library_.holding == Holding::comics) ask_comic(at);
 
         if (const Asks asks = of_books(library_.holding) ? asks_book(one) : Asks::none; asks != Asks::none) {
             one.book.emplace();

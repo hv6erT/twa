@@ -96,6 +96,7 @@ struct ShelvedVolume {
     std::size_t pages = 0;
     bool broken = false;
     bool guessed = false;
+    bool manga = false;
 
     friend bool operator==(const ShelvedVolume&, const ShelvedVolume&) = default;
 };

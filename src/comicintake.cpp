@@ -12,6 +12,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "books.hpp"
 #include "comics.hpp"
 #include "comicshelf.hpp"
 #include "decisions.hpp"
@@ -75,7 +76,10 @@ tal::Task<void> Intake::gather_comics() {
 
         if (!one.found.comics) continue;
 
-        for (const ShelvedVolume& volume : one.found.comics->all) {
+        for (ShelvedVolume& volume : one.found.comics->all) {
+            // Which of its series a comic is of which only the title is known, nothing says yet.
+            if (volume.comic.form == ComicForm::alone && !volume.comic.title.empty() && words_key(volume.comic.title) != words_key(volume.comic.series)) volume.guessed = true;
+
             if (volume.to.empty() || volume.guessed || volume.broken) parcels.push_back({Coming{at, volume}});
             else series[tal::text::folded(volume.to.substr(0, volume.to.find('/')))].push_back(Coming{at, volume});
         }
@@ -207,10 +211,232 @@ tal::Task<void> Intake::gather_comics() {
         one.undecided = one.found.standing == Standing::deciding || one.found.standing == Standing::unknown;
         one.chosen = one.found.standing == Standing::moving;
         examine(at);
+        ask_comic(at);
     }
 
     --inquiring_;
     tell_changed();
+}
+
+// Whether the sources are asked of the comics `one`: of one series, all of which open. Under review
+// only where their answer is of use: they are to be decided or moved.
+bool Intake::asks_comic(const Item& one) const {
+    if (item_sources_.empty() || one.comic || one.container || one.kept != Kept::none || !one.found.comics || one.found.albums > 0) return false;
+
+    const std::vector<ShelvedVolume>& all = one.found.comics->all;
+
+    if (all.empty() || all.front().comic.series.empty() || std::any_of(all.begin(), all.end(), [](const ShelvedVolume& volume) { return volume.broken; })) return false;
+
+    return !reviewing_ || one.undecided || one.known.standing == Standing::moving;
+}
+
+// The comics of the item `item` put among those to be asked of (`inquire_comics`), when they are
+// (`asks_comic`).
+void Intake::ask_comic(std::size_t item) {
+    if (!asks_comic(items_[item])) return;
+
+    items_[item].comic.emplace();
+    ++inquiring_;
+    comics_asked_.push_back(item);
+
+    if (asking_comics_) return;
+
+    asking_comics_ = true;
+    works_.run(inquire_comics());
+}
+
+// Asks the sources of the comics that wait for it, one item after another, so that each series is
+// asked once however many items it has: the series of their name, weighed by what the disk says
+// (`comics_judged`). The item, still there, takes them (`take_series`).
+tal::Task<void> Intake::inquire_comics() {
+    constexpr std::size_t answers_between = 10;
+    std::size_t answers = 0;
+
+    while (!comics_asked_.empty()) {
+        co_await gate_->pass();
+
+        const std::size_t item = comics_asked_.front();
+
+        comics_asked_.pop_front();
+
+        const std::shared_ptr<Inquiry> inquiry = item_inquiry();
+        ComicInquired made;
+
+        made.clues = comic_clues(items_[item].found);
+
+        try {
+            made.heard = co_await inquiry->comics(made.clues.series);
+        } catch (const tal::Trouble& why) {
+            made.heard.why = why.what();
+        }
+
+        if (comics_asked_.empty() || ++answers % answers_between == 0) {
+            try {
+                co_await inquiry->keep();
+            } catch (const tal::Trouble&) {
+            }
+        }
+
+        made.judged = comics_judged(made.clues, made.heard.editions);
+        made.done = true;
+
+        const bool there = items_[item].comic.has_value();
+
+        if (there) take_series(item, std::move(made));
+
+        --inquiring_;
+
+        if (there) recall(item);
+
+        tell_changed();
+    }
+
+    asking_comics_ = false;
+}
+
+// The item `item` takes what was inquired of its comics, `made`. One the person chose a series for
+// meanwhile takes it (`choose_series`); else one nobody touched that goes somewhere, or is still to
+// be decided, is completed by the best one when it is certain, or, to be decided, close: then it
+// stays to be decided unless it chooses alone (`alone_at`). One of which the sources do not say
+// either which of its series it is stays to be decided.
+void Intake::take_series(std::size_t item, ComicInquired made) {
+    Item& one = items_[item];
+    std::optional<ComicEdition> wanted = std::move(one.comic->wanted);
+
+    made.wanted.reset();
+    one.comic = std::move(made);
+
+    if (wanted) {
+        (void)choose_series(item, std::move(*wanted));
+
+        return;
+    }
+
+    if (running_ || one.touched || one.kept != Kept::none || (!one.undecided && one.known.standing != Standing::moving)) return;
+
+    const ComicsJudged judged = one.comic->judged;
+    const Verdict verdict = one.comic->heard.editions.empty() ? Verdict::none : judged.verdict;
+    const bool undecided = one.undecided;
+
+    if (verdict != Verdict::certain && (verdict != Verdict::close || !undecided)) return;
+
+    if (!apply_series(item, judged.best, false)) return;
+
+    // Named by twa's own choice, not the person's: a decision of theirs from before still goes over
+    // it (`recall`).
+    Item& after = items_[item];
+
+    after.touched = false;
+    after.automatic = true;
+
+    const bool known = after.known.standing != Standing::deciding && after.known.standing != Standing::unknown;
+
+    if (undecided && known && verdict == Verdict::certain) after.undecided = false;
+
+    if (after.undecided && known) after.alone = alone_at(judged.series, library_.choosing);
+
+    if (after.alone) after.undecided = false;
+
+    if (after.undecided) after.chosen = false;
+}
+
+// The series `edition` of those of the item `item` completes its comics, from what the disk says of
+// them, and after it the same series at the other sources (`comics_by`), laid out anew
+// (`comics_renamed`). The name of the series goes over theirs when the National Library gives it,
+// or that of the one the person chose (`chosen`), and so does the year it began when it was chosen
+// or Comic Vine says it. False, nothing changed, without such a series.
+bool Intake::apply_series(std::size_t item, std::size_t edition, bool chosen) {
+    Item& one = items_[item];
+
+    if (!one.comic || edition >= one.comic->heard.editions.size() || !one.found.comics) return false;
+
+    const std::vector<ComicEdition>& all = one.comic->heard.editions;
+    const std::vector<std::size_t>& groups = one.comic->judged.groups;
+    const SeriesFolders folders = recognition_->series() != nullptr ? *recognition_->series() : SeriesFolders{};
+    std::vector<Comic> as = comics_of(one.found);
+
+    if (chosen) as = comics_by(std::move(as), all[edition], true);
+
+    for (std::size_t at = 0; at < all.size(); ++at) {
+        if ((chosen && at == edition) || groups[at] != groups[edition]) continue;
+
+        as = comics_by(std::move(as), all[at], !chosen && all[at].source == "bn-comics");
+
+        // The one the pane shows as chosen is the one that names them.
+        if (!chosen && all[at].source == "bn-comics") edition = at;
+    }
+
+    if (all[edition].began && (chosen || all[edition].source == "comicvine"))
+        for (Comic& comic : as)
+            if (chosen || !comic.began) comic.began = all[edition].began;
+
+    Recognized made = comics_renamed(one.found, std::move(as), folders);
+
+    one.comic->edition = edition;
+
+    if (made == one.known && !chosen) return true;
+
+    one.known = std::move(made);
+    one.picked.reset();
+    one.manual = false;
+    one.chosen = one.known.standing == Standing::moving;
+    one.touched = true;
+    one.automatic = false;
+    one.toggled = false;
+    one.clash.reset();
+    examine(item);
+
+    return true;
+}
+
+// The series `edition` chosen in the pane of the comics `item`, decided now by the person: it names
+// them all, whatever the disk says of them. Before the sources answered it waits for them. False
+// when it cannot be taken. A comic whose number nothing tells stays to be decided under it.
+bool Intake::choose_series(std::size_t item, ComicEdition edition) {
+    if (running_ || item >= items_.size() || items_[item].kept != Kept::none || !items_[item].found.comics || items_[item].found.comics->all.empty()) return false;
+
+    Item& one = items_[item];
+
+    if (!one.comic || !one.comic->done) {
+        if (!one.comic) {
+            one.comic.emplace();
+            ++inquiring_;
+            comics_asked_.push_back(item);
+
+            if (!asking_comics_) {
+                asking_comics_ = true;
+                works_.run(inquire_comics());
+            }
+        }
+
+        one.comic->wanted = std::move(edition);
+        one.touched = true;
+        one.automatic = false;
+        tell_changed();
+
+        return true;
+    }
+
+    std::vector<ComicEdition>& all = one.comic->heard.editions;
+    const auto found = std::find_if(all.begin(), all.end(), [&edition](const ComicEdition& other) { return other.source == edition.source && other.id == edition.id; });
+    const auto at = static_cast<std::size_t>(found - all.begin());
+
+    if (found == all.end()) {
+        all.push_back(std::move(edition));
+        one.comic->judged = comics_judged(one.comic->clues, all);
+    }
+
+    if (!apply_series(item, at, true)) return false;
+
+    const std::vector<ShelvedVolume>& volumes = one.known.comics->all;
+
+    one.undecided = one.known.standing == Standing::deciding || one.known.standing == Standing::unknown;
+    one.alone.reset();
+    one.decided = Decision{all[at].source, all[at].id, volumes.size() == 1 ? comic_written(volumes.front().comic) : volumes.front().comic.series + " |", false, {}};
+    one.remembered = false;
+    tell_changed();
+
+    return true;
 }
 
 // What the person decided of the comics of the item `one`, kept by the place of each in the

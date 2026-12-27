@@ -756,6 +756,163 @@ void BookSeekSection::show() {
     sources_->marks = marks;
 }
 
+// What the sources of comics found of a series: the heading "Wydania".
+SeriesSection::SeriesSection() : ResultList(said::search::releases()) {}
+
+// Shows the series of `seeking` (none: nothing bound), the cursor on the first.
+void SeriesSection::bind(ComicSeeking* seeking) {
+    seeking_ = seeking;
+    show_found(seeking != nullptr ? &seeking->order() : nullptr);
+}
+
+// The series as the seeking has them: the fit in dots, the digit that chooses one (✔ for the one
+// `chosen`), the name, who made it, the publisher (of a manga without one its country), the year it
+// began, up to which volume the source knows it, the source in two letters. Under them the same as
+// under the editions of a book (`EditionsSection`).
+void SeriesSection::show(const std::optional<Identity>& chosen, bool asking) {
+    if (seeking_ == nullptr) return;
+
+    const ComicSeeking& seeking = *seeking_;
+    std::vector<tal::Heading> columns{{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
+                                      {std::string{}, tal::Share{0, 1}, tal::Edge::start},
+                                      {said::comics::column_series(), tal::Share{1, 12}, tal::Edge::start},
+                                      {said::comics::column_authors(), tal::Share{1, 10, 2}, tal::Edge::start},
+                                      {said::search::column_publisher(), tal::Share{1, 8, 3}, tal::Edge::start},
+                                      {said::search::column_year(), tal::Share{0, 5, 1}, tal::Edge::start},
+                                      {said::comics::column_last(), tal::Share{0, 8}, tal::Edge::start},
+                                      {said::search::column_source(), tal::Share{0, 7}, tal::Edge::start}};
+    std::vector<std::vector<tal::Entry>> made;
+
+    for (std::size_t place = 0; place < seeking.order().size(); ++place) {
+        const std::size_t at = seeking.order()[place];
+        const ComicEdition& one = seeking.found()[at];
+        const bool picked = chosen && chosen->kind == one.source && chosen->id == one.id;
+        const std::optional<int> last = last_volume(one);
+        const auto plain = [](std::string text) { return tal::Entry{text.empty() ? std::string{"—"} : std::move(text), {}, {}, tal::Elide::end, false}; };
+        std::vector<std::string> people = one.people.writers;
+
+        for (const std::vector<std::string>* others : {&one.people.artists, &one.people.authors})
+            for (const std::string& name : *others)
+                if (std::find(people.begin(), people.end(), name) == people.end()) people.push_back(name);
+
+        std::vector<tal::Entry> row;
+
+        row.push_back(tal::Entry{fit_said(seeking.judged().certainties[at]), "fit", {}, tal::Elide::end, false});
+        row.push_back(picked ? tal::Entry{"✔", "ok", {}, tal::Elide::none, false} : tal::Entry{place < 9 ? std::to_string(place + 1) : std::string{}, "original", {}, tal::Elide::none, false});
+        row.push_back(plain(one.title));
+        row.push_back(plain(people_joined(people)));
+        row.push_back(plain(!one.publisher.empty() ? one.publisher : one.country.empty() ? std::string{} : country_named(one.country)));
+        row.push_back(plain(one.began ? std::to_string(*one.began) : std::string{}));
+        row.push_back(plain(last ? std::to_string(*last) : std::string{}));
+        row.push_back(plain(one.source == "bn-comics" ? "BN" : one.source == "anilist-manga" ? "AL" : one.source == "comicvine" ? "CV" : one.source));
+        made.push_back(std::move(row));
+    }
+
+    lay_out(std::move(columns), std::move(made));
+
+    if (seeking.searching() || (asking && seeking.order().empty())) set_note(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
+    else if (seeking.order().empty() && seeking.answered() && seeking.heard().answered.empty() && !seeking.heard().silent.empty()) set_note(said::search::silent_all(), "warn");
+    else if (seeking.order().empty()) set_note(seeking.answered() ? said::search::none() : said::comics::unasked(), seeking.answered() ? std::string{} : std::string{"faint"});
+    else set_note({}, {});
+}
+
+// What to search the sources of comics for, in the class "seek": the heading "Szukaj", the series
+// and the year it began (fields); under them how the sources answered. What is typed goes to the
+// seeking bound, which asks once the typing rests; Enter in a field asks at once.
+ComicSeekSection::ComicSeekSection() {
+    add_class("seek");
+    start_section(said::search::seek());
+
+    tal::Row& asking = children().add<tal::Row>(1);
+    const auto add_field = [&asking](const std::string& name, tal::Share share) {
+        (void)asking.children().add<tal::Label>(name).add_class("hint");
+
+        tal::Field& made = asking.children().add<tal::Field>();
+
+        made.set_share(share);
+
+        return &made;
+    };
+
+    series_ = add_field(said::comics::series_field(), tal::Share{8, 12});
+    began_ = add_field(said::comics::began_field(), tal::Share{1, 6});
+    sources_ = &children().add<tal::Label>();
+    sources_->elide = tal::Elide::end;
+
+    for (tal::Field* one : {series_, began_}) {
+        heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
+            if (what.of(one->text) && !filling_) take_fields();
+        }));
+        heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (seeking_ == nullptr || what.key != tal::Key{tal::Code::enter}) return;
+
+            what.take();
+            take_fields();
+            seeking_->search();
+        }));
+    }
+}
+
+// What is typed given to the seeking bound; a year of other than four digits is none yet.
+void ComicSeekSection::take_fields() {
+    if (seeking_ == nullptr) return;
+
+    const std::string year = *began_->text;
+    const bool whole = year.size() == 4 && std::all_of(year.begin(), year.end(), [](char digit) { return digit >= '0' && digit <= '9'; });
+
+    seeking_->take_typed(*series_->text, whole ? std::optional<int>{std::stoi(year)} : std::nullopt);
+}
+
+// Shows the seeking `seeking` (none: nothing bound).
+void ComicSeekSection::bind(ComicSeeking* seeking) {
+    seeking_ = seeking;
+
+    if (seeking == nullptr) return;
+
+    filling_ = true;
+    began_->text = seeking->clues().began ? std::to_string(*seeking->clues().began) : std::string{};
+    filling_ = false;
+    show();
+}
+
+// The series as the seeking has it (set without asking anew), and the line of the sources, as that
+// of the search of a book (`BookSeekSection::show`).
+void ComicSeekSection::show() {
+    if (seeking_ == nullptr) return;
+
+    const ComicSeeking& seeking = *seeking_;
+
+    filling_ = true;
+
+    if (*series_->text != seeking.clues().series) series_->text = seeking.clues().series;
+
+    filling_ = false;
+
+    std::string made;
+    std::vector<tal::Mark> marks;
+    const auto add = [&made, &marks](const std::string& text, const char* part) {
+        if (!made.empty()) made += "   ";
+
+        marks.push_back(tal::Mark{made.size(), made.size() + std::min(text.find(' '), text.size()), part, {}});
+        made += text;
+    };
+
+    if (seeking.searching()) {
+        add(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
+    } else if (seeking.answered()) {
+        for (const auto& [source, many] : seeking.heard().answered) add(said::search::answered(source_named(source), std::to_string(many)), "ok");
+
+        for (const std::string& source : seeking.heard().silent) add(said::search::silent(source_named(source)), "warn");
+    } else {
+        for (const std::shared_ptr<Source>& source : seeking.inquiry()->sources()) made += (made.empty() ? "" : ", ") + source_named(source->id());
+
+        marks.push_back(tal::Mark{0, made.size(), "faint", {}});
+    }
+
+    sources_->text = made;
+    sources_->marks = marks;
+}
+
 // The tracks of the release under the cursor, in the class "tracks": a table of the files, each
 // paired with a track of the release (✓) or not (?), with the number, the title and the length of
 // that track; it takes no focus. Under it what speaks for the release in one line.
@@ -852,18 +1009,18 @@ ManualSection::ManualSection() {
     for (int row = 0; row < 3; ++row) book_rows_.push_back(std::make_shared<tal::Row>(1));
 
     asked(book_fields_, *book_rows_[0], said::search::manual_author(), tal::Share{1, 16});
-    asked(book_fields_, *book_rows_[1], said::search::manual_title(), tal::Share{1, 16});
-    asked(book_fields_, *book_rows_[1], said::search::manual_year(), tal::Share{0, 6});
-    asked(book_fields_, *book_rows_[2], said::search::manual_series(), tal::Share{1, 10});
-    asked(book_fields_, *book_rows_[2], said::search::manual_volume(), tal::Share{0, 5});
-    asked(book_fields_, *book_rows_[2], said::search::manual_narrator(), tal::Share{1, 10});
+    asked(book_fields_, *book_rows_[1], said::search::manual_title(), tal::Share{8, 16});
+    asked(book_fields_, *book_rows_[1], said::search::manual_year(), tal::Share{1, 6});
+    asked(book_fields_, *book_rows_[2], said::search::manual_series(), tal::Share{8, 10});
+    asked(book_fields_, *book_rows_[2], said::search::manual_volume(), tal::Share{1, 5});
+    asked(book_fields_, *book_rows_[2], said::search::manual_narrator(), tal::Share{8, 10});
 
     for (int row = 0; row < 2; ++row) comic_rows_.push_back(std::make_shared<tal::Row>(1));
 
     asked(comic_fields_, *comic_rows_[0], said::comics::series_field(), tal::Share{1, 16});
-    asked(comic_fields_, *comic_rows_[1], said::comics::number_field(), tal::Share{0, 7});
-    asked(comic_fields_, *comic_rows_[1], said::comics::title_field(), tal::Share{1, 12});
-    asked(comic_fields_, *comic_rows_[1], said::comics::year_field(), tal::Share{0, 6});
+    asked(comic_fields_, *comic_rows_[1], said::comics::number_field(), tal::Share{1, 7});
+    asked(comic_fields_, *comic_rows_[1], said::comics::title_field(), tal::Share{8, 12});
+    asked(comic_fields_, *comic_rows_[1], said::comics::year_field(), tal::Share{1, 6});
 }
 
 // Every field of the section, those of a book and of a comic among them, shown or not.

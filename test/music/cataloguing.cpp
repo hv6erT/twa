@@ -34,6 +34,7 @@
 #include "operations.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "samples.hpp"
 #include "screen.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
@@ -53,50 +54,26 @@ using twa::BookEdition;
 using twa::Holding;
 using twa::Server;
 using twa::Standing;
+using twa::trial::answer;
 using twa::trial::Desk;
+using twa::trial::field_of;
 using twa::trial::mp3;
+using twa::trial::record;
 
 namespace {
 
 using Frames = std::vector<std::pair<std::string, std::string>>;
 
-// The field of MARC `tag` with the subfields `parts`, one letter and its value each.
-std::string field(const std::string& tag, const std::vector<std::pair<std::string, std::string>>& parts) {
-    std::string made = R"({")" + tag + R"(":{"ind1":" ","ind2":" ","subfields":[)";
-
-    for (std::size_t at = 0; at < parts.size(); ++at) made += (at > 0 ? "," : "") + (R"({")" + parts[at].first + R"(":")" + parts[at].second + R"("})");
-
-    return made + "]}}";
-}
-
-// A record of the library numbered `id`, of the kind `kind` and the year `year`, with `fields`.
-std::string record(int id, const std::string& kind, const std::string& year, const std::vector<std::string>& fields) {
-    std::string made = R"({"id":)" + std::to_string(id) + R"(,"kind":")" + kind + R"(","publicationYear":")" + year + R"(","marc":{"leader":"04230nim a2201069 i 4500","fields":[{"001":"b"},{"008":"070608s2007    pl nnn         nn   pol  "})";
-
-    for (const std::string& one : fields) made += "," + one;
-
-    return made + "]}}";
-}
-
-// The answer of the library with `records`.
-std::string answer(const std::vector<std::string>& records) {
-    std::string made = R"({"nextPage":"","bibs":[)";
-
-    for (std::size_t at = 0; at < records.size(); ++at) made += (at > 0 ? "," : "") + records[at];
-
-    return made + "]}";
-}
-
-const std::string sienkiewicz = field("100", {{"a", "Sienkiewicz, Henryk"}, {"d", "(1846-1916)"}});
+const std::string sienkiewicz = field_of("100", {{"a", "Sienkiewicz, Henryk"}, {"d", "(1846-1916)"}});
 
 // "Potop" read by Marek Walczak, on three discs; by Michał Białecki, in a series of its publisher,
 // without a length; by Mieczysław Voit, saying nothing else.
-const std::string walczak = record(1919821, "audiobook", "2007", {field("020", {{"a", "978-83-60313-14-5"}}), field("046", {{"k", "1886"}}), sienkiewicz, field("245", {{"a", "Potop /"}, {"c", "Henryk Sienkiewicz."}}),
-                                                                   field("260", {{"a", "[Katowice] :"}, {"b", "Wydawnictwo Aleksandria,"}, {"c", "[2007]."}}), field("306", {{"a", "171400"}, {"a", "193900"}, {"a", "134700"}}),
-                                                                   field("511", {{"a", "Czyta Marek Walczak."}}), field("700", {{"a", "Fox, Marta"}, {"e", "Komentarz"}}), field("700", {{"a", "Walczak, Marek"}, {"e", "Wykonanie"}})});
-const std::string bialecki = record(2173714, "audiobook", "2007", {sienkiewicz, field("245", {{"a", "Potop /"}, {"c", "Henryk Sienkiewicz."}}), field("300", {{"a", "2 płyty audio (CD) :"}}),
-                                                                    field("490", {{"a", "Lektury obowiązkowe Gazety Wyborczej ;"}, {"v", "6"}}), field("511", {{"a", "Czyta Michał Białecki."}}), field("830", {{"a", "Lektury obowiązkowe Gazety Wyborczej"}, {"v", "6"}})});
-const std::string voit = record(2266339, "audiobook", "2008", {sienkiewicz, field("245", {{"a", "Potop /"}}), field("511", {{"a", "Czyta Mieczysław Voit."}})});
+const std::string walczak = record(1919821, "audiobook", "2007", {field_of("020", {{"a", "978-83-60313-14-5"}}), field_of("046", {{"k", "1886"}}), sienkiewicz, field_of("245", {{"a", "Potop /"}, {"c", "Henryk Sienkiewicz."}}),
+                                                                   field_of("260", {{"a", "[Katowice] :"}, {"b", "Wydawnictwo Aleksandria,"}, {"c", "[2007]."}}), field_of("306", {{"a", "171400"}, {"a", "193900"}, {"a", "134700"}}),
+                                                                   field_of("511", {{"a", "Czyta Marek Walczak."}}), field_of("700", {{"a", "Fox, Marta"}, {"e", "Komentarz"}}), field_of("700", {{"a", "Walczak, Marek"}, {"e", "Wykonanie"}})});
+const std::string bialecki = record(2173714, "audiobook", "2007", {sienkiewicz, field_of("245", {{"a", "Potop /"}, {"c", "Henryk Sienkiewicz."}}), field_of("300", {{"a", "2 płyty audio (CD) :"}}),
+                                                                    field_of("490", {{"a", "Lektury obowiązkowe Gazety Wyborczej ;"}, {"v", "6"}}), field_of("511", {{"a", "Czyta Michał Białecki."}}), field_of("830", {{"a", "Lektury obowiązkowe Gazety Wyborczej"}, {"v", "6"}})});
+const std::string voit = record(2266339, "audiobook", "2008", {sienkiewicz, field_of("245", {{"a", "Potop /"}}), field_of("511", {{"a", "Czyta Mieczysław Voit."}})});
 
 // The answer of Open Library with "Potop" as the edition of The Deluge.
 const std::string deluge = R"({"numFound":1,"docs":[{"key":"/works/OL1W","title":"The Deluge","author_name":["Henryk Sienkiewicz"],"first_publish_year":1886,"cover_i":77,
@@ -261,8 +238,8 @@ TRIAL("Catalogues: records read") {
     SAME(one.publisher + "|" + one.language + "|" + one.isbn + "|" + one.series, std::string{"Wydawnictwo Aleksandria|pl|9788360313145|"});
     OUGHT(edition(bialecki).series.empty() && !edition(bialecki).length && !edition(bialecki).first_year);
 
-    const BookEdition many = edition(record(1993755, "audiobook", "2007", {field("046", {{"k", "1883"}, {"l", "1884"}}), field("245", {{"a", "Lalka."}, {"n", "Cz. 2 /"}}), field("300", {{"a", "1 płyta (33 godz. 5 min)"}}),
-                                                                            field("511", {{"a", "Czytają: Katarzyna Skoniecka, Tomasz Bielawiec, Jacek Król."}}), field("800", {{"a", "Prus, Bolesław"}, {"t", "Dzieła."}, {"v", "t. 3"}})}));
+    const BookEdition many = edition(record(1993755, "audiobook", "2007", {field_of("046", {{"k", "1883"}, {"l", "1884"}}), field_of("245", {{"a", "Lalka."}, {"n", "Cz. 2 /"}}), field_of("300", {{"a", "1 płyta (33 godz. 5 min)"}}),
+                                                                            field_of("511", {{"a", "Czytają: Katarzyna Skoniecka, Tomasz Bielawiec, Jacek Król."}}), field_of("800", {{"a", "Prus, Bolesław"}, {"t", "Dzieła."}, {"v", "t. 3"}})}));
 
     SAME(many.title, std::string{"Lalka"});
     SAME(many.part, 2);
@@ -270,7 +247,7 @@ TRIAL("Catalogues: records read") {
     SAME(many.length, std::optional<std::chrono::seconds>{33h + 5min});
     SAME(many.first_year, std::optional<int>{1884});
     SAME(many.series, std::string{"Dzieła"});
-    SAME(edition(record(7, "audiobook", "2011", {field("100", {{"a", "Le Guin, Ursula K."}}), field("245", {{"a", "Lewa ręka ciemności /"}}), field("700", {{"a", "Nowak, Anna"}, {"e", "Wykonanie"}})})).author, std::string{"Ursula K. Le Guin"});
+    SAME(edition(record(7, "audiobook", "2011", {field_of("100", {{"a", "Le Guin, Ursula K."}}), field_of("245", {{"a", "Lewa ręka ciemności /"}}), field_of("700", {{"a", "Nowak, Anna"}, {"e", "Wykonanie"}})})).author, std::string{"Ursula K. Le Guin"});
 
     for (const char* odd : {"{}", "[]", "null", R"({"id":1})", R"({"id":1,"marc":{"fields":[{"245":7},{},{"100":{"subfields":[{"a":5},3]}}]}})", R"({"id":"x","marc":{"fields":[{"245":{"subfields":[{"a":"A"}]}}]}})"})
         OUGHT(!twa::library_edition(tal::json::parsed(odd)));
@@ -291,7 +268,7 @@ TRIAL("Catalogues: records read") {
 // covers and its first year to its editions; one that has none stays.
 TRIAL("Catalogues: editions joined") {
     const auto part_of = [](int id, int number, const std::string& reader, const std::string& length) {
-        return edition(record(id, "audiobook", "2007", {sienkiewicz, field("245", {{"a", "Potop."}, {"n", "Cz. " + std::to_string(number) + " /"}}), field("260", {{"b", "Agora"}}), field("306", {{"a", length}}), field("511", {{"a", "Czyta " + reader + "."}})}));
+        return edition(record(id, "audiobook", "2007", {sienkiewicz, field_of("245", {{"a", "Potop."}, {"n", "Cz. " + std::to_string(number) + " /"}}), field_of("260", {{"b", "Agora"}}), field_of("306", {{"a", length}}), field_of("511", {{"a", "Czyta " + reader + "."}})}));
     };
     const BookEdition work = twa::open_edition(tal::json::parsed(deluge).find("docs")->at(0)).value();
     const std::vector<BookEdition> all = twa::editions_joined({part_of(2, 2, "Anna Nowak", "020000"), part_of(1, 1, "Anna Nowak", "013000"), part_of(3, 1, "Jan Kowalski", "050000"), work});
@@ -377,10 +354,10 @@ TRIAL("Catalogues: sources asked") {
 
     // The title without its letters: all of the author's, those close to it; then others'
     // catalogues.
-    const std::string wish = record(5, "audiobook", "2014", {field("100", {{"a", "Sapkowski, Andrzej"}}), field("245", {{"a", "Ostatnie życzenie /"}}), field("800", {{"a", "Sapkowski, Andrzej"}, {"t", "Wiedźmin"}})});
+    const std::string wish = record(5, "audiobook", "2014", {field_of("100", {{"a", "Sapkowski, Andrzej"}}), field_of("245", {{"a", "Ostatnie życzenie /"}}), field_of("800", {{"a", "Sapkowski, Andrzej"}, {"t", "Wiedźmin"}})});
 
     desk.web->asked.clear();
-    desk.web->script = {{"&title=", 200, answer({})}, {"institutions/bibs.json?limit=100&kind=audiobook&author=Andrzej", 200, answer({wish, record(6, "audiobook", "2014", {field("245", {{"a", "Krew elfów /"}})})})}};
+    desk.web->script = {{"&title=", 200, answer({})}, {"institutions/bibs.json?limit=100&kind=audiobook&author=Andrzej", 200, answer({wish, record(6, "audiobook", "2014", {field_of("245", {{"a", "Krew elfów /"}})})})}};
 
     const twa::BooksHeard found_so = tal::wait(desk.loop, later.books(twa::BookAsked{Holding::audiobooks, "Andrzej Sapkowski", "Ostatnie zyczenie"}));
 
@@ -769,9 +746,9 @@ TRIAL("Catalogues: e-books") {
         (void)tal::wait(desk.loop, tal::archive::packed(Path{where}, tal::archive::Format::zip, pieces, tal::Port<tal::fs::Files>{desk.memory}));
     };
     const auto readable = [](int id, const std::string& kind, const std::string& year, bool first) {
-        std::vector<std::string> fields{sienkiewicz, field("245", {{"a", "Potop /"}}), field("260", {{"b", "Avia Artis,"}})};
+        std::vector<std::string> fields{sienkiewicz, field_of("245", {{"a", "Potop /"}}), field_of("260", {{"b", "Avia Artis,"}})};
 
-        if (first) fields.push_back(field("046", {{"k", "1886"}}));
+        if (first) fields.push_back(field_of("046", {{"k", "1886"}}));
 
         return record(id, kind, year, fields);
     };

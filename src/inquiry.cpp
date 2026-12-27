@@ -828,6 +828,65 @@ tal::Task<BooksHeard> Inquiry::books(BookAsked asked) {
     co_return made;
 }
 
+// The series of comics of the name `series` that the sources of comics know, asked in their order,
+// every one of them, their answers kept: how many each gave, which were silent and why the last of
+// them was.
+tal::Task<ComicsHeard> Inquiry::comics(std::string series) {
+    co_await open_kept();
+
+    const std::string key = "comics:" + words_key(series);
+    ComicsHeard made;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        std::optional<tal::Trouble> failed;
+
+        if (!sources_[at]->offers(Offering::comics)) continue;
+
+        const std::string id{sources_[at]->id()};
+
+        if (!askable(at, Offering::comics, failed)) {
+            made.silent.push_back(id);
+            made.why = failed ? std::string{failed->what()} : std::string{};
+
+            continue;
+        }
+
+        const Reply* kept_before = replies_[at]->of(key);
+        std::vector<ComicEdition> found;
+
+        if (kept_before != nullptr) {
+            const Value& list = kept_before->value;
+
+            for (std::size_t one = 0; list.kind() == Kind::array && one < list.size(); ++one)
+                if (std::optional<ComicEdition> edition = comic_edition_read(list.at(one))) found.push_back(std::move(*edition));
+        } else {
+            try {
+                tal::Task<std::vector<ComicEdition>> asking = sources_[at]->comics(series);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                note_failure(at, why, failed);
+                made.silent.push_back(id);
+                made.why = why.what();
+
+                continue;
+            }
+
+            Value list = Value::array();
+
+            for (const ComicEdition& one : found) list.push(comic_edition_saved(one));
+
+            replies_[at]->keep(key, Reply{{}, today(), std::move(list)});
+        }
+
+        ++asked_[at];
+        made.answered.emplace_back(id, found.size());
+        made.editions.insert(made.editions.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+    }
+
+    co_return made;
+}
+
 // The numbers of the film known by `known` and of its collection (`Source::collected`), from the
 // first source that knows collections and the film, kept with the answers and asked again once
 // older than `fresh`; none when none does; the last trouble when every source failed.

@@ -10,6 +10,7 @@
 #include "tal/text.hpp"
 
 #include "languagenames.hpp"
+#include "marc.hpp"
 
 // The editions of a book the catalogues know: read from their records, joined where several records
 // are of one book, and weighed against what the disk says of it.
@@ -94,106 +95,6 @@ std::optional<int> year_within(const std::string& text) {
     return std::regex_search(text, found, pattern) ? book_year(std::stoi(found.str(1))) : std::nullopt;
 }
 
-// `text` of a field of MARC without the marks that part it from the next one (" /", " :", " ;",
-// ",") and the spaces around it.
-std::string unmarked_end(std::string text) {
-    while (!text.empty() && std::string_view{" /:;,="}.find(text.back()) != std::string_view::npos) text.pop_back();
-
-    text.erase(0, std::min(text.find_first_not_of(' '), text.size()));
-
-    return text;
-}
-
-// `text` without a full stop at its end, but for one of an ellipsis or of an initial.
-std::string unstopped(std::string text) {
-    if (text.size() > 2 && text.back() == '.' && text[text.size() - 2] != '.' && text[text.size() - 3] != ' ' && text[text.size() - 3] != '.') text.pop_back();
-
-    return text;
-}
-
-// The fields of a record in MARC, by their tags: each its subfields in order.
-class Marc {
-public:
-    using Subfields = std::vector<std::pair<char, std::string>>;
-
-    // The fields of `record` (its "marc").
-    explicit Marc(const Value& record) {
-        const Value* marc = record.kind() == Kind::object ? record.find("marc") : nullptr;
-        const Value* fields = marc != nullptr && marc->kind() == Kind::object ? marc->find("fields") : nullptr;
-
-        if (fields == nullptr || fields->kind() != Kind::array) return;
-
-        for (std::size_t at = 0; at < fields->size(); ++at) {
-            const Value& one = fields->at(at);
-
-            if (one.kind() != Kind::object || one.names().empty()) continue;
-
-            const std::string& tag = one.names().front();
-            const Value* held = one.find(tag);
-
-            if (held->kind() == Kind::string) {
-                controls_[tag] = held->string();
-
-                continue;
-            }
-
-            const Value* parts = held->kind() == Kind::object ? held->find("subfields") : nullptr;
-            Subfields made;
-
-            for (std::size_t part = 0; parts != nullptr && parts->kind() == Kind::array && part < parts->size(); ++part)
-                if (const Value& each = parts->at(part); each.kind() == Kind::object && !each.names().empty() && each.names().front().size() == 1)
-                    made.emplace_back(each.names().front().front(), text_at(each, each.names().front()));
-
-            fields_.emplace_back(tag, std::move(made));
-        }
-    }
-
-    // The text of the control field `tag`, or empty.
-    [[nodiscard]] std::string control(const std::string& tag) const {
-        const auto found = controls_.find(tag);
-
-        return found != controls_.end() ? found->second : std::string{};
-    }
-
-    // The fields `tag`, in order.
-    [[nodiscard]] std::vector<const Subfields*> all(std::string_view tag) const {
-        std::vector<const Subfields*> made;
-
-        for (const auto& [name, parts] : fields_)
-            if (name == tag) made.push_back(&parts);
-
-        return made;
-    }
-
-    // The first subfield `code` of the first field `tag` that has one, or empty.
-    [[nodiscard]] std::string first(std::string_view tag, char code) const {
-        for (const Subfields* one : all(tag))
-            if (std::string made = of(*one, code); !made.empty()) return made;
-
-        return {};
-    }
-
-    // The first subfield `code` of `one`, or empty.
-    [[nodiscard]] static std::string of(const Subfields& one, char code) {
-        const auto found = std::find_if(one.begin(), one.end(), [code](const auto& part) { return part.first == code; });
-
-        return found != one.end() ? found->second : std::string{};
-    }
-
-private:
-    std::map<std::string, std::string> controls_;
-    std::vector<std::pair<std::string, Subfields>> fields_;
-};
-
-// The name `text` of a person as a heading of a catalogue holds it ("Le Guin, Ursula K."), first
-// names first.
-std::string turned(const std::string& text) {
-    const std::string name = unmarked_end(text);
-    const std::size_t comma = name.find(", ");
-
-    return comma == std::string::npos ? name : name.substr(comma + 2) + " " + name.substr(0, comma);
-}
-
 // Who reads the recording of `marc`: as its note on the performers says it ("Czyta Marek Walczak.",
 // "Czytają: …"), else the people in the role of performers.
 std::vector<std::string> readers_of(const Marc& marc) {
@@ -206,7 +107,7 @@ std::vector<std::string> readers_of(const Marc& marc) {
     std::vector<std::string> made;
 
     for (const Marc::Subfields* one : marc.all("700"))
-        if (tal::text::lowered(Marc::of(*one, 'e')).starts_with("wykonanie")) made.push_back(turned(Marc::of(*one, 'a')));
+        if (tal::text::lowered(Marc::of(*one, 'e')).starts_with("wykonanie")) made.push_back(forenames_first(Marc::of(*one, 'a')));
 
     return made;
 }
@@ -478,11 +379,11 @@ std::optional<BookEdition> library_edition(const Value& record) {
     made.source = "bn";
     made.id = std::to_string(*id);
     made.form = kind == "audiobook" ? EditionForm::recording : kind == "e-book" ? EditionForm::ebook : EditionForm::paper;
-    made.author = turned(marc.first("100", 'a'));
+    made.author = forenames_first(marc.first("100", 'a'));
 
     if (made.author.empty())
         for (const Marc::Subfields* one : marc.all("700"))
-            if (made.author.empty() && tal::text::lowered(Marc::of(*one, 'e')).starts_with("autor")) made.author = turned(Marc::of(*one, 'a'));
+            if (made.author.empty() && tal::text::lowered(Marc::of(*one, 'e')).starts_with("autor")) made.author = forenames_first(Marc::of(*one, 'a'));
 
     if (made.form == EditionForm::recording) {
         std::smatch found;

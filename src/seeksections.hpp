@@ -180,6 +180,43 @@ private:
     tal::Hooks heard_;
 };
 
+class SeriesSection : public ResultList {
+public:
+    SeriesSection();
+
+    void bind(ComicSeeking* seeking);
+
+    void show(const std::optional<Identity>& chosen, bool asking);
+
+private:
+    ComicSeeking* seeking_ = nullptr;
+};
+
+class ComicSeekSection : public Section {
+public:
+    ComicSeekSection();
+
+    [[nodiscard]] tal::Field& series() const { return *series_; }
+
+    [[nodiscard]] tal::Field& began() const { return *began_; }
+
+    [[nodiscard]] const tal::Label& sources() const { return *sources_; }
+
+    void bind(ComicSeeking* seeking);
+
+    void show();
+
+private:
+    void take_fields();
+
+    ComicSeeking* seeking_ = nullptr;
+    bool filling_ = false;
+    tal::Field* series_ = nullptr;
+    tal::Field* began_ = nullptr;
+    tal::Label* sources_ = nullptr;
+    tal::Hooks heard_;
+};
+
 class TracksSection : public Section {
 public:
     TracksSection();

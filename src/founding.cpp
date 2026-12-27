@@ -244,7 +244,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::titling_original, said::library::titling_original(), {}, true});
     }
 
-    if (!memories && !comics) {
+    if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 

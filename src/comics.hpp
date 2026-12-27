@@ -31,6 +31,10 @@ struct ComicTold {
     std::string format{};
     std::optional<int> year{};
     bool manga = false;
+    std::string writer{};
+    std::string artist{};
+    std::string publisher{};
+    std::string language{};
 
     friend bool operator==(const ComicTold&, const ComicTold&) = default;
 };

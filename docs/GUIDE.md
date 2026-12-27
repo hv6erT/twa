@@ -597,13 +597,32 @@ misses have rows of their own while the files go by name or number. The cursor p
 they are not counted.
 
 The new volumes of one series come in as one item, however many files they are. A volume that is
-there already stands apart: the window compares the format, the number of pages and their size, and
-twa proposes the larger pages. Enter names an item by hand: the series, the number (3 is a volume,
-#12 an issue, SP1 a special), the title and the year; of several volumes only the series.
+there already stands apart, and so does a comic of which the file tells the title alone, without a
+number. Of a volume that is there the window compares the format, the number of pages and their
+size, and twa proposes the larger pages. Alt+R names an item by hand (without sources Enter does
+too): the series, the number (3 is a volume, #12 an issue, SP1 a special), the title and the year;
+of several volumes only the series.
+
+As comics come in, twa asks the National Library of Poland (Polish editions) and AniList (manga)
+about the series; only its name is sent. The third source, Comic Vine (issues and albums, mostly in
+English), wants a key of your own and is off at first; Options → Library → Sources turns it on, and
+the system keeps the key. The data of Comic Vine may be used non-commercially only.
+
+The sources give what the file does not say: the title by the number and the number by the title.
+Where the editions number a volume otherwise, the comic waits for a decision, and the pane shows
+those numbers. Only the National Library changes the spelling of a series by itself. The series
+stand in the pane from the one that fits best: a digit or Enter chooses one for all the volumes of
+the item, and the fields "Series" and "Since" look for another. A name given by hand stays.
+
+Alt+I on a comic opens its card: the cover, which is the first page, the pages and their size, what
+`ComicInfo.xml` says and, after an arrow, what the source knows. On the folder of a series the card
+shows the authors, the missing volumes with their titles and up to which volume the source knows the
+series.
 
 The review (Alt+U) reports a wrong place or name, gaps and repeats in the numbers, damaged archives
-and junk. In the settings of Kavita and Komga it is worth excluding the folder `.twa`, so that the
-server does not read the trash of the library.
+and junk. It asks the sources only of series to be decided or moved, and adds no titles to files in
+their place. In the settings of Kavita and Komga it is worth excluding the folder `.twa`, so that
+the server does not read the trash of the library.
 
 ## Options
 

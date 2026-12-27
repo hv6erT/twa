@@ -263,6 +263,8 @@ public:
 
     [[nodiscard]] bool books() const;
 
+    [[nodiscard]] bool comics() const;
+
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
     [[nodiscard]] const Recognition* library_seen() const { return shelf_.recognition(); }

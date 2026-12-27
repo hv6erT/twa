@@ -38,6 +38,9 @@ class AlbumSeekSection;
 class ReleasesSection;
 class BookSeeking;
 class BookSeekSection;
+class ComicSeeking;
+class ComicSeekSection;
+class SeriesSection;
 class EditionsSection;
 class TracksSection;
 class ManualSection;
@@ -81,6 +84,12 @@ private:
     void list_folders(const Intake::Item& one, int widest);
 };
 
+struct HeadFact {
+    std::string word;
+    std::string text;
+    bool missing = false;
+};
+
 class PaneHead : public tal::Row {
 public:
     PaneHead();
@@ -95,9 +104,15 @@ public:
 
     [[nodiscard]] const std::string& whither() const { return *whither_->text; }
 
-    void show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const Recognized* book = nullptr);
+    void show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const std::vector<HeadFact>& facts = {});
 
 private:
+    struct Fact {
+        std::shared_ptr<tal::Row> row;
+        tal::Label* word = nullptr;
+        tal::Label* text = nullptr;
+    };
+
     HeadPicture* picture_ = nullptr;
     tal::Column* words_ = nullptr;
     tal::Label* title_ = nullptr;
@@ -106,11 +121,7 @@ private:
     tal::Label* whither_ = nullptr;
     tal::Label* whence_word_ = nullptr;
     tal::Label* whither_word_ = nullptr;
-    tal::Label* series_ = nullptr;
-    tal::Label* series_word_ = nullptr;
-    tal::Label* narrator_ = nullptr;
-    tal::Label* narrator_word_ = nullptr;
-    std::vector<std::shared_ptr<tal::Row>> of_book_;
+    std::vector<Fact> facts_;
     int wide_ = 0;
 };
 
@@ -174,6 +185,13 @@ struct ReleaseChosen : tal::Event {
     bool next;
 };
 
+struct SeriesChosen : tal::Event {
+    SeriesChosen(ComicEdition chosen, bool onward) : edition(std::move(chosen)), next(onward) {}
+
+    ComicEdition edition;
+    bool next;
+};
+
 struct EditionChosen : tal::Event {
     EditionChosen(BookEdition chosen, bool onward) : edition(std::move(chosen)), next(onward) {}
 
@@ -233,6 +251,12 @@ public:
     [[nodiscard]] BookSeeking* book() const { return book_; }
 
     [[nodiscard]] const BookSeekSection& book_seek() const { return *book_seek_; }
+
+    [[nodiscard]] ComicSeeking* comic() const { return comic_; }
+
+    [[nodiscard]] const ComicSeekSection& comic_seek() const { return *comic_seek_; }
+
+    [[nodiscard]] const SeriesSection& series() const { return *series_; }
 
     [[nodiscard]] const EditionsSection& editions() const { return *editions_; }
 
@@ -330,6 +354,8 @@ private:
 
     void seek_book(const Intake::Item* one);
 
+    void seek_comic(const Intake::Item* one);
+
     [[nodiscard]] std::shared_ptr<tal::Node> seek_section() const;
 
     void show_release_tracks();
@@ -348,6 +374,8 @@ private:
 
     [[nodiscard]] std::optional<Identity> chosen_edition() const;
 
+    [[nodiscard]] std::optional<Identity> chosen_series() const;
+
     std::shared_ptr<Intake> intake_;
     std::map<std::string, std::unique_ptr<WorkSeeking>> seekings_;
     WorkSeeking* seeking_ = nullptr;
@@ -357,8 +385,11 @@ private:
     AlbumSeeking* album_ = nullptr;
     bool album_asking_ = false;
     std::map<std::string, std::unique_ptr<BookSeeking>> books_;
+    std::map<std::string, std::unique_ptr<ComicSeeking>> comics_;
     BookSeeking* book_ = nullptr;
     bool book_asking_ = false;
+    ComicSeeking* comic_ = nullptr;
+    bool comic_asking_ = false;
     std::optional<std::size_t> item_;
     bool picking_ = false;
     bool linked_ = false;
@@ -385,6 +416,8 @@ private:
     std::shared_ptr<ReleasesSection> releases_;
     std::shared_ptr<BookSeekSection> book_seek_;
     std::shared_ptr<EditionsSection> editions_;
+    std::shared_ptr<ComicSeekSection> comic_seek_;
+    std::shared_ptr<SeriesSection> series_;
     std::shared_ptr<TracksSection> tracks_;
     std::shared_ptr<ManualSection> manual_;
     Settles settles_;
@@ -393,6 +426,7 @@ private:
     tal::Hook pairing_heard_;
     tal::Hook album_heard_;
     tal::Hook book_heard_;
+    tal::Hook comic_heard_;
     tal::Hook focusing_;
     tal::Hooks heard_;
     tal::Scope fetches_;

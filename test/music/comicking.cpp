@@ -26,6 +26,7 @@
 #include "operations.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "samples.hpp"
 #include "seen.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
@@ -40,6 +41,8 @@ using twa::Server;
 using twa::Settling;
 using twa::Standing;
 using twa::trial::Desk;
+using twa::trial::info;
+using twa::trial::write_comic;
 
 namespace {
 
@@ -53,51 +56,6 @@ Comic volume(const std::string& series, const std::string& number, const std::st
     made.title = title;
 
     return made;
-}
-
-// A page of `wide` by `high` pixels, as the head of a GIF says them.
-std::string drawn(int wide, int high) {
-    std::string made = "GIF89a";
-
-    for (const int side : {wide, high}) {
-        made += static_cast<char>(side & 0xFF);
-        made += static_cast<char>((side >> 8) & 0xFF);
-    }
-
-    return made + std::string(20, '\0');
-}
-
-// What a ComicInfo.xml of `fields` holds.
-std::string info(const std::string& fields) { return R"(<?xml version="1.0" encoding="utf-8"?><ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">)" + fields + "</ComicInfo>"; }
-
-// A comic at `where` of the desk, a zip of `pages` pages `wide` pixels wide, with `told` as its
-// ComicInfo.xml when it is given.
-void write_comic(Desk& desk, const std::string& where, std::size_t pages, const std::string& told = {}, int wide = 100) {
-    const tal::Port<tal::fs::Files> files{desk.memory};
-    std::vector<tal::archive::Piece> pieces;
-
-    desk.make_folder("/T");
-    desk.make_folder(Path{where}.parent().text());
-
-    for (std::size_t at = 1; at <= pages; ++at) {
-        const std::string page = "/T/" + std::to_string(at) + ".gif";
-
-        desk.write_file(page, drawn(wide, wide * 3 / 2));
-        pieces.push_back({Path{page}, Path{"strony/" + std::to_string(at) + ".gif"}});
-    }
-
-    if (!told.empty()) {
-        desk.write_file("/T/ComicInfo.xml", told);
-        pieces.push_back({Path{"/T/ComicInfo.xml"}, Path{"ComicInfo.xml"}});
-    }
-
-    if (pieces.empty()) {
-        desk.write_file("/T/nic.txt", "n");
-        pieces.push_back({Path{"/T/nic.txt"}, Path{"nic.txt"}});
-    }
-
-    (void)tal::wait(desk.loop, tal::archive::packed(Path{"/T/made.zip"}, tal::archive::Format::zip, pieces, files));
-    tal::wait(desk.loop, desk.memory->move(Path{"/T/made.zip"}, Path{where}));
 }
 
 // Whether `where` is on the disk of `desk`.
@@ -669,7 +627,7 @@ TRIAL("Comics: a library founded") {
 
     for (const std::string& one : {twa::said::library::comics(), std::string{"Kavita"}, std::string{"Komga"}, twa::said::library::layout_komga(), twa::said::library::report_broken()}) OUGHT(scene.where(one).has_value());
 
-    OUGHT(!scene.where("Jellyfin").has_value() && !scene.where(twa::said::library::choosing()).has_value());
+    OUGHT(!scene.where("Jellyfin").has_value() && scene.where(twa::said::library::choosing()).has_value());
     card->found_as_chosen();
     QUIETED(desk.loop);
 

@@ -26,6 +26,8 @@
 #include "arrangement.hpp"
 #include "bookcard.hpp"
 #include "booksources.hpp"
+#include "comiccard.hpp"
+#include "comicsources.hpp"
 #include "carried.hpp"
 #include "console.hpp"
 #include "layouts.hpp"
@@ -172,7 +174,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     : files_(std::move(files)), clipboard_(std::move(clipboard)), processes_(std::move(processes)), desktop_(std::move(desktop)), home_(std::move(home)),
       options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()),
       every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<AcoustidSource>(), std::make_shared<CoverArtSource>(),
-                    std::make_shared<NationalLibrarySource>(), std::make_shared<OpenLibrarySource>()} {
+                    std::make_shared<NationalLibrarySource>(), std::make_shared<OpenLibrarySource>(), std::make_shared<NationalComicsSource>(), std::make_shared<AnilistMangaSource>(), std::make_shared<ComicVineSource>()} {
     add_class("screen");
     full = true;
     operations_->set_desktop(desktop_);
@@ -1595,7 +1597,7 @@ void Screen::follow_with(std::string_view asked) {
 
     for (Card* one : workspace_->cards()) {
         const auto* following = dynamic_cast<const Following*>(one);
-        const bool kind = properties ? one->kind() == "properties" || one->kind() == "album" || one->kind() == "book" : one->kind() == asked;
+        const bool kind = properties ? one->kind() == "properties" || one->kind() == "album" || one->kind() == "book" || one->kind() == "comic" : one->kind() == asked;
 
         if (following != nullptr && following->source() == card && kind) found = one;
     }
@@ -1631,6 +1633,8 @@ std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) cons
     if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(Subject::music));
 
     if (source.books()) return std::make_shared<BookCard>(source.files(), consulted(Subject::books));
+
+    if (source.comics()) return std::make_shared<ComicCard>(source.files(), consulted(Subject::comics));
 
     if (!properties_kept_) return std::make_shared<PropertiesCard>(source.files());
 

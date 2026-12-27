@@ -189,10 +189,16 @@ std::string source_named(std::string_view id) {
 
     if (id == "openlibrary") return said::sources::openlibrary();
 
+    if (id == "bn-comics") return said::sources::bn();
+
+    if (id == "anilist-manga") return said::sources::anilist();
+
+    if (id == "comicvine") return said::sources::comicvine();
+
     return std::string{id};
 }
 
-// The sources of the data of films and music in the order they come first (`sources.order`, the ids
+// The sources of the data of libraries in the order they come first (`sources.order`, the ids
 // twa knows, each once, those left out after them in twa's order), each on unless it is off
 // (`sources.off`).
 std::vector<SourceOption> Options::sources() const {
@@ -211,6 +217,14 @@ std::vector<SourceOption> Options::sources() const {
     for (const std::string_view id : source_ids) add(id);
 
     return made;
+}
+
+// Turns on the source `source` when it is off.
+void Options::turn_on(std::string_view source) {
+    const std::vector<SourceOption> all = sources();
+    const auto at = std::find_if(all.begin(), all.end(), [source](const SourceOption& one) { return one.id == source; });
+
+    if (at != all.end() && !at->on) (void)switch_source(static_cast<std::size_t>(at - all.begin()));
 }
 
 // Turns the source at `at` on or off; false for a place there is not.
