@@ -233,8 +233,8 @@ bool Screen::Arriving::running() const {
 
 // `entries` copied or moved (`kind`) into the folder `to`, which lies in the library `found` or in
 // none: into a library, from one folder outside it, by the window of their coming in, the one
-// given; anything else straight into the queue (`clashing` settles its clashes ahead, `key` is
-// held while it lasts). See `take_arrival`.
+// given, the folders of twa itself left out (`named_as_den`); anything else straight into the queue
+// (`clashing` settles its clashes ahead, `key` is held while it lasts). See `take_arrival`.
 Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing, tal::fs::Archives::Key key,
                                   const std::optional<std::pair<tal::Path, Shelf>>& found) {
     const bool library = found && found->second.found == Found::library;
@@ -255,6 +255,14 @@ Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files
         if (made != nullptr && key.held()) made->hold(std::move(key));
 
         if (made != nullptr && clashing) made->settle_clashes(*clashing);
+
+        return Arriving{};
+    }
+
+    std::erase_if(entries, named_as_den);
+
+    if (entries.empty()) {
+        actions_->note(said::library::den_stays());
 
         return Arriving{};
     }

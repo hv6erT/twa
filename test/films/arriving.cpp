@@ -550,6 +550,36 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     OUGHT(!on_disk(desk, "/Filmy/Solaris (1972)"));
 }
 
+// The folder of twa itself, chosen among the films of another library, does not come in and is not
+// waited for; alone, it opens no window and the foot of the screen says why.
+TRIAL("Arriving: the folder of twa stays out") {
+    Desk desk;
+
+    furnish(desk);
+    desk.make_folder("/Oczekujące/.twa/trash");
+    desk.make_folder("/Oczekujące/.twa-stara/trash");
+
+    Scene scene{{.screen = {140, 40}}};
+    const Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.paste({".twa", ".twa-stara", "Solaris.1972.DVD"}, false);
+    OUGHT(shown.window() != nullptr);
+
+    if (shown.window() == nullptr) return;
+
+    SAME(shown.window()->intake()->items().size(), std::size_t{1});
+    SAME(shown.item("Solaris.1972.DVD").known.target, std::string{"Solaris (1972)/Solaris (1972).mkv"});
+    OUGHT(!shown.window()->intake()->recognizing());
+    scene.press(*Key::from_string("Esc"));
+    shown.settle();
+    OUGHT(shown.window() == nullptr);
+
+    shown.paste({".twa"}, false);
+    OUGHT(shown.window() == nullptr);
+    OUGHT(scene.where(twa::said::library::den_stays()).has_value());
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Filmy/.twa/library.json"})).has_value());
+}
+
 // W8s: the poster of an item read off a slow disk in the window: its frame empty at first, then a
 // spinner over "loading…"; a poster that is no picture then says "unreadable cover", and an item
 // whose poster was read before shows it at once.
@@ -1162,9 +1192,9 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
 }
 
 // W: the sieve of one window reads each file once: what it read weighing a film coming in
-// (`sifted_of`) serves when the film is put in (`shelving_of`), the sample in its folder too. A file
-// changed meanwhile is read again, and what it is now decides: a subtitle become a program stays
-// out.
+// (`sifted_of`) serves when the film is put in (`shelving_of`), the sample in its folder too. A
+// file changed meanwhile is read again, and what it is now decides: a subtitle become a program
+// stays out.
 TRIAL("Arriving: the sieve reads each file once, again one changed since") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.slow};
@@ -2483,8 +2513,8 @@ TRIAL("Arriving: a description of another film left behind, the source's in its 
 }
 
 // W9a: the pane of an item longer than its room scrolls with PgDn and PgUp, its bar drawn at its
-// right and the keys saying so; scrolled from its top, the head stays over the pane in one line, the
-// title and the chips.
+// right and the keys saying so; scrolled from its top, the head stays over the pane in one line,
+// the title and the chips.
 TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one line") {
     Desk desk;
     Scene scene{{.screen = {140, 24}}};

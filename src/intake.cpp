@@ -151,7 +151,8 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
 
 // Items for `entries`: one for each, but for the files that go with a film among them by their
 // names (its subtitles, its poster), which go with it. What the library does not recognize is
-// looked over at once (`look_over`).
+// looked over at once (`look_over`). The folders of twa itself (`named_as_den`), which nothing
+// recognizes, are no items.
 void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
     const std::size_t first = items_.size();
     std::set<std::string> going_with;
@@ -162,6 +163,8 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
                 if (!other.where.same(one.where)) going_with.insert(other.where.text());
 
     for (const tal::fs::Entry& one : entries) {
+        if (named_as_den(one)) continue;
+
         if (going_with.contains(one.where.text()) && !recognizable_in(one, library_.holding)) continue;
 
         Item made;
@@ -211,7 +214,7 @@ tal::Task<void> Intake::survey() {
         } catch (const tal::Trouble&) {
         }
 
-        std::erase_if(entries, [this](const tal::fs::Entry& one) { return one.where.name() == den || one.where.name() == aside || occupied(one.where); });
+        std::erase_if(entries, [this](const tal::fs::Entry& one) { return named_as_den(one) || occupied(one.where); });
 
         const std::size_t first = items_.size();
 

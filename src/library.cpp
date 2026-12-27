@@ -732,6 +732,10 @@ tal::Task<void> rewrite_library(tal::Port<tal::fs::Files> files, tal::Path root,
     co_await std::move(writing);
 }
 
+// Whether `entry` has the name of a folder twa keeps for itself, `.twa` or `.twa-stara`: it is no
+// item of a library, neither where it lies nor in another.
+bool named_as_den(const tal::fs::Entry& entry) { return entry.where.name() == den || entry.where.name() == aside; }
+
 // Which of `entries` is the folder `.twa` (of a library, when the folder it lies in is one), if
 // any: the first.
 std::optional<std::size_t> den_of(const std::vector<tal::fs::Entry>& entries) {

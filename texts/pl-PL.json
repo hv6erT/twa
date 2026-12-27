@@ -616,6 +616,7 @@
     "no-audiobooks": "Nie znaleziono tu audiobooków.",
     "no-ebooks": "Nie znaleziono tu ebooków.",
     "no-comics": "Nie znaleziono tu komiksów.",
+    "den-stays": "Folder .twa należy do swojej biblioteki; do innej nie wchodzi.",
     "no-memories": "Nie znaleziono tu zdjęć.",
     "undated": "bez daty: zostaje, czeka na datę",
     "broken": "library.json jest uszkodzony: {}",

@@ -98,7 +98,7 @@ bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::
 bool recognizable(const tal::fs::Entry& one, Holding holding) {
     const std::string_view name = one.where.name();
 
-    if (name == den || name == aside) return false;
+    if (named_as_den(one)) return false;
 
     if (folder_like(one)) return true;
 

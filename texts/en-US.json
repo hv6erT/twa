@@ -600,6 +600,7 @@
     "no-audiobooks": "No audiobooks found here.",
     "no-ebooks": "No e-books found here.",
     "no-comics": "No comics found here.",
+    "den-stays": "The folder .twa belongs to its own library; it does not go into another.",
     "no-memories": "No photos found here.",
     "undated": "no date: stays, waiting for a date",
     "broken": "library.json is broken: {}",
