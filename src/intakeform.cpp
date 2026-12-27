@@ -192,13 +192,13 @@ std::string sound_said(const AlbumSounded& one) {
 
 // The line of the suggestion `one` in the list: that the crew of IMDb's films is wanted; of a film
 // worth adding its title and year with its first creator in short ("Rozmowa (1974) · F. F.
-// Coppola"); of a collection how many of its parts are missing
-// ("Powrót do przyszłości · brak 1"), of a season missing whole "Fargo · brak sezonu 3",
-// of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
-// z kina", its rating when its value is below the library's mean, else its poor quality; an album
-// how many of its tracks other albums hold); to replace, its release in short, of an episode that it
-// stands out, of an album its sound ("MP3 128"), how many sources it is mixed of, that its FLAC was
-// lossy once ("podróbka") or that its hi-res is not ("fałszywe 24/96").
+// Coppola"); of a collection how many of its parts are missing ("Powrót do przyszłości · brak 1"),
+// of a season missing whole "Fargo · brak sezonu 3", of episodes missing "The Wire · S03: brak 2 z
+// 12"; to remove, why ("drugi egzemplarz", "nagranie z kina", its rating when its value is below
+// the library's mean, else its poor quality; an album how many of its tracks other albums hold); to
+// replace, its release in short, of an episode that it stands out, of an album its sound ("MP3
+// 128"), how many sources it is mixed of, that its FLAC was lossy once ("podróbka") or that its
+// hi-res is not ("fałszywe 24/96").
 std::string suggestion_named(const Suggestion& one) {
     if (one.key == crew_wanted_key) return said::review::crew_wanted();
 
@@ -396,9 +396,9 @@ std::string missing_listed(const std::vector<Suggestion>& suggestions) {
 }
 
 // The sign of the item `item` of `intake` where it stands (`Intake::bound`): the spinner's `frame`
-// while it waits to be known (`Intake::waiting`), ✔ coming in, or in its place under review, ⇄ meeting what is there, ?
-// to be decided, ✗ blocked, ↷ of the other library, – junk or a file on its own; under review, to be
-// put right: → out of its place, ! for anything else.
+// while it waits to be known (`Intake::waiting`), ✔ coming in, or in its place under review, ⇄
+// meeting what is there, ? to be decided, ✗ blocked, ↷ of the other library, – junk or a file on
+// its own; under review, to be put right: → out of its place, ! for anything else.
 std::string bound_sign(const Intake& intake, std::size_t item, std::string_view frame) {
     const Intake::Item& one = intake.items()[item];
 
@@ -725,11 +725,11 @@ tal::Task<void> IntakeForm::keep_folds(std::vector<std::string> folded) {
 // asks for its item in the panel (`PlaceShown`); of what to complete or to add Ctrl+C copies what
 // it misses or the film (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks
 // its item to go into the library's trash (`Intake::remove`), of an album partly doubled all its
-// doubles or none (`Intake::mark_doubles`, Tab to them in the pane), and the letter of keeping marks it
-// kept; of what to replace the letter of the best marks it at its best, as it does an album that
-// misses tracks (complete as it can be, while its files stay as they are). On the crew wanted,
-// Enter asks for it (`CrewWanted`). On the heading of the group of what to complete or to add,
-// Ctrl+C copies what all of them miss or the films. On a mark, Space takes it off.
+// doubles or none (`Intake::mark_doubles`, Tab to them in the pane), and the letter of keeping
+// marks it kept; of what to replace the letter of the best marks it at its best, as it does an
+// album that misses tracks (complete as it can be, while its files stay as they are). On the crew
+// wanted, Enter asks for it (`CrewWanted`). On the heading of the group of what to complete or to
+// add, Ctrl+C copies what all of them miss or the films. On a mark, Space takes it off.
 bool IntakeForm::take_suggestion_key(const tal::Key& key) {
     const Line* at = line();
 
@@ -942,7 +942,8 @@ void IntakeForm::point(std::size_t item) {
 }
 
 // The item `item` under the cursor, the address or title `typed` searched for it at once in its
-// pane (a link given in the card of the item), the focus there, not on the list as the window opens.
+// pane (a link given in the card of the item), the focus there, not on the list as the window
+// opens.
 void IntakeForm::seek_typed(std::size_t item, std::string typed) {
     standing_focus_ = tal::Hook{};
     point(item);
@@ -986,9 +987,9 @@ std::string IntakeForm::name_offered(std::size_t item) const {
     return (artist ? one.known.artist + " - " : std::string{}) + titled_of(one.known.name);
 }
 
-// The name `text` typed by hand for the item under the cursor: it goes in under it (`Intake::name`),
-// marked as named by hand, the pane back to its search and the focus to the list, which stays
-// where it was (`stand_at`); or the pane says what a name wants.
+// The name `text` typed by hand for the item under the cursor: it goes in under it
+// (`Intake::name`), marked as named by hand, the pane back to its search and the focus to the list,
+// which stays where it was (`stand_at`); or the pane says what a name wants.
 void IntakeForm::name_by_hand(const std::string& text) {
     const std::optional<std::size_t> at = item();
 
@@ -1127,8 +1128,8 @@ bool IntakeForm::working() const { return review_step(*intake_, suggestions_.get
 // last showing is long enough ago; while they work, at most once in a pause of nine times what the
 // last showing took (no less than 30 ms, no more than half a second), the changes meanwhile shown
 // together at its end (`show_later`), so that showing takes about a tenth of the loop at most. A
-// key on the window shows what waits first, so that it acts on the list as it stands; the mouse acts
-// on the list as it is seen, so it shows nothing first.
+// key on the window shows what waits first, so that it acts on the list as it stands; the mouse
+// acts on the list as it is seen, so it shows nothing first.
 void IntakeForm::show_changes() {
     constexpr std::chrono::steady_clock::duration least = std::chrono::milliseconds{30};
     constexpr std::chrono::steady_clock::duration most = std::chrono::milliseconds{500};
@@ -1285,8 +1286,8 @@ void IntakeForm::list_bound(ListDrawn& into, Bound group) {
     }
 }
 
-// Adds to `into` the suggestions by group, each under its heading (`add_group_heading`) with its box (to remove,
-// marked when its item is), its sign, its name and its figure; then the marks.
+// Adds to `into` the suggestions by group, each under its heading (`add_group_heading`) with its
+// box (to remove, marked when its item is), its sign, its name and its figure; then the marks.
 void IntakeForm::list_suggestions(ListDrawn& into) {
     const Intake& intake = *intake_;
     const std::vector<Suggestion>& all = suggestions_->all();
@@ -1381,6 +1382,9 @@ void IntakeForm::tell_totals() {
                                                                 : said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
         go_->set_text(said::intake::go(std::to_string(intake.chosen())));
     }
+
+    // What twa writes anew keeps the file it was for as long as the trash does.
+    if (const std::uint64_t kept = intake.kept_bytes(); kept > 0) summary_->text = *summary_->text + " · " + said::comics::kept_bytes(tal::text::size(kept));
 
     const std::optional<ReviewStep> step = review_step(intake, suggestions_.get());
 

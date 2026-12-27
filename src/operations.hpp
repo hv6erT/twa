@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,6 +27,7 @@
 #include "bookpackage.hpp"
 #include "boxed.hpp"
 #include "checks.hpp"
+#include "comicbinding.hpp"
 #include "foldercomparison.hpp"
 #include "photos.hpp"
 
@@ -62,6 +64,7 @@ struct Alteration {
     Boxed<tal::meta::Revision> revision{};
     std::optional<std::optional<std::string>> content{};
     Boxed<BookPackage> package{};
+    Boxed<ComicBinding> comic{};
 
     friend bool operator==(const Alteration&, const Alteration&) = default;
 };
@@ -147,7 +150,7 @@ class Operation : public std::enable_shared_from_this<Operation> {
 public:
     enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack, rename, sync };
 
-    enum class Deed { copied, moved, trashed, erased, made, altered, restored, created, linked, shortcut };
+    enum class Deed { copied, moved, trashed, erased, made, altered, restored, created, linked, shortcut, bound };
 
     struct Trace {
         Deed deed = Deed::copied;
@@ -171,6 +174,7 @@ public:
     struct Placing {
         tal::fs::Entry source;
         tal::Path to;
+        Boxed<ComicBinding> binding{};
     };
 
     struct Shelving {
@@ -380,6 +384,8 @@ private:
 
     [[nodiscard]] bool furnishing(const tal::fs::Entry& one) const;
 
+    [[nodiscard]] const ComicBinding* binding_of(const tal::fs::Entry& one) const;
+
     tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how, bool lift);
 
     tal::Task<void> unpack_planned();
@@ -455,6 +461,7 @@ private:
     std::vector<tal::fs::Entry> sources_;
     std::optional<tal::Path> target_;
     std::vector<tal::Path> aims_;
+    std::map<std::string, ComicBinding> bindings_;
     std::vector<tal::Path> origins_;
     std::vector<tal::Path> emptied_;
 

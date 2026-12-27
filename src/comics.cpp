@@ -39,6 +39,43 @@ constexpr std::size_t longest_read = 500;
 // The first year a comic or its series is taken to be of; a smaller number is that of a volume.
 constexpr int first_comic_year = 1900;
 
+// A field of ComicInfo.xml: its element, its name in the files twa keeps, and where `ComicTold`
+// holds it (nowhere as text for the year).
+struct NamedField {
+    ComicField field;
+    std::string_view name;
+    std::string_view kept;
+    std::string ComicTold::*held;
+};
+
+constexpr std::array<NamedField, 12> told_fields{{
+    {ComicField::title, "Title", "title", &ComicTold::title},
+    {ComicField::series, "Series", "series", &ComicTold::series},
+    {ComicField::number, "Number", "number", &ComicTold::number},
+    {ComicField::volume, "Volume", "volume", &ComicTold::volume},
+    {ComicField::format, "Format", "format", &ComicTold::format},
+    {ComicField::year, "Year", "year", nullptr},
+    {ComicField::writer, "Writer", "writer", &ComicTold::writer},
+    {ComicField::artist, "Penciller", "artist", &ComicTold::artist},
+    {ComicField::translator, "Translator", "translator", &ComicTold::translator},
+    {ComicField::publisher, "Publisher", "publisher", &ComicTold::publisher},
+    {ComicField::language, "LanguageISO", "language", &ComicTold::language},
+    {ComicField::reading, "Manga", "reading", &ComicTold::reading},
+}};
+
+// The elements of ComicInfo.xml in the order its schema wants them, those of the draft of 2.1 in
+// their places.
+constexpr std::array<std::string_view, 44> schema_order{"Title",     "Series",      "Number",      "Count",     "Volume",   "AlternateSeries", "AlternateNumber", "AlternateCount", "Summary",
+                                                        "Notes",     "Year",        "Month",       "Day",       "Writer",   "Penciller",       "Inker",           "Colorist",       "Letterer",
+                                                        "CoverArtist", "Editor",    "Translator",  "Publisher", "Imprint",  "Genre",           "Tags",            "Web",            "PageCount",
+                                                        "LanguageISO", "Format",    "BlackAndWhite", "Manga",   "Characters", "Teams",         "Locations",       "ScanInformation", "StoryArc",
+                                                        "StoryArcNumber", "SeriesGroup", "AgeRating", "Pages", "CommunityRating", "MainCharacterOrTeam", "Review", "GTIN"};
+
+// The field `field` by its names.
+const NamedField& named_of(ComicField field) {
+    return *std::find_if(told_fields.begin(), told_fields.end(), [field](const NamedField& one) { return one.field == field; });
+}
+
 // A number as the names write it, in the group of a pattern: "3", "007", "7.5", "1-6".
 const std::string any_number = R"((\d{1,4}(?:[.,]\d{1,2})?(?:-\d{1,4})?))";
 
@@ -399,11 +436,193 @@ std::optional<ComicTold> comic_told(std::string_view text, int now) {
 
         return first == std::string::npos ? std::string{} : held.substr(first, std::min(held.find_last_not_of(" \t\r\n") - first + 1, longest_read));
     };
-    const std::string manga = said("Manga");
     const auto counted = [](std::string number) { return number == "-1" ? std::string{} : std::move(number); };
 
-    return ComicTold{said("Series"), counted(said("Number")), counted(said("Volume")), said("Title"), tal::text::lowered(said("Format")), year_of(said("Year"), now), manga == "Yes" || manga == "YesAndRightToLeft",
-                     said("Writer"), said("Penciller"), said("Publisher"), said("LanguageISO")};
+    return ComicTold{said("Series"), counted(said("Number")), counted(said("Volume")), said("Title"), tal::text::lowered(said("Format")), year_of(said("Year"), now), said("Manga"),
+                     said("Writer"), said("Penciller"), said("Translator"), said("Publisher"), said("LanguageISO")};
+}
+
+// The text of the field `field` of `told`, empty for none.
+std::string told_in(const ComicTold& told, ComicField field) {
+    if (field == ComicField::year) return told.year ? std::to_string(*told.year) : std::string{};
+
+    return told.*named_of(field).held;
+}
+
+// What `as` says otherwise than `told`, field by field.
+std::vector<ComicChange> comic_changes(const ComicTold& told, const ComicTold& as) {
+    std::vector<ComicChange> made;
+
+    for (const NamedField& one : told_fields) {
+        ComicChange change{one.field, told_in(told, one.field), told_in(as, one.field)};
+
+        if (change.was != change.as) made.push_back(std::move(change));
+    }
+
+    return made;
+}
+
+// The ComicInfo.xml `text` (one begun anew for a text that is none) with the fields of `changes` as
+// they are to be, each where the schema wants it, an empty one taken out; the rest stays as it was.
+std::string comic_info_written(std::string_view text, const std::vector<ComicChange>& changes) {
+    tal::xml::Document document;
+
+    if (comic_told(text, 0)) {
+        document = tal::xml::parsed(text);
+    } else {
+        tal::xml::Node declaration;
+        tal::xml::Node node;
+
+        declaration.kind = tal::xml::Kind::declaration;
+        declaration.name = "xml";
+        declaration.attributes = {{"version", "1.0"}, {"encoding", "utf-8"}};
+        node.name = "ComicInfo";
+        node.attributes = {{"xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance"}, {"xmlns:xsd", "http://www.w3.org/2001/XMLSchema"}};
+        document.nodes = {std::move(declaration), std::move(node)};
+    }
+
+    tal::xml::Node& root = *tal::xml::root(document);
+    const auto rank = [](std::string_view name) { return std::find(schema_order.begin(), schema_order.end(), name) - schema_order.begin(); };
+
+    for (const ComicChange& one : changes) {
+        const std::string name{named_of(one.field).name};
+        tal::xml::Node* there = tal::xml::child(root, name);
+
+        if (one.as.empty()) {
+            std::erase_if(root.children, [&name](const tal::xml::Node& node) { return node.kind == tal::xml::Kind::element && node.name == name; });
+
+            continue;
+        }
+
+        const std::string value = one.field == ComicField::format && one.as == "special" ? std::string{"Special"} : one.as;
+
+        if (there != nullptr) {
+            tal::xml::set_text(*there, value);
+
+            continue;
+        }
+
+        const auto after = std::find_if(root.children.begin(), root.children.end(), [&](const tal::xml::Node& node) { return node.kind == tal::xml::Kind::element && rank(node.name) > rank(name); });
+        tal::xml::Node made;
+
+        made.name = name;
+        tal::xml::set_text(made, value);
+        root.children.insert(after, std::move(made));
+    }
+
+    return tal::xml::written(document);
+}
+
+// What the file of the comic `one`, which says `told`, is to say of its series, its number and its
+// title for `server`. Kavita takes a number alone for a chapter, so a volume goes there as the
+// volume alone; Komga puts the volume after the name of the series, so there it is the number. The
+// year a series began in is the volume of its issues, as ComicRack writes it. A title stays that
+// the name of the comic does not say.
+ComicTold told_as(const Comic& one, ComicTold told, Server server) {
+    const auto dated = [](const std::string& volume) { return std::atoi(volume.c_str()) >= first_comic_year; };
+    const auto number = [](std::string& held, const std::string& wanted) {
+        if (comic_number(held) != wanted) held = wanted;
+    };
+
+    told.series = one.series;
+
+    if (!one.title.empty()) told.title = one.title;
+
+    if (one.year) told.year = one.year;
+
+    switch (one.form) {
+        case ComicForm::alone: break;
+        case ComicForm::volume:
+            if (server == Server::kavita) {
+                number(told.volume, one.number);
+                told.number.clear();
+            } else {
+                number(told.number, one.number);
+
+                if (!dated(told.volume) && told.volume != "1") told.volume = one.began ? std::to_string(*one.began) : std::string{};
+            }
+
+            break;
+        case ComicForm::issue:
+            number(told.number, one.number);
+
+            if (!one.within.empty()) number(told.volume, one.within);
+            else if (told.volume.empty() && one.began) told.volume = std::to_string(*one.began);
+
+            break;
+        case ComicForm::special:
+            number(told.number, one.number);
+
+            if (told.format.empty()) told.format = "special";
+
+            break;
+    }
+
+    return told;
+}
+
+// What a comic says, `one`, as the files of twa keep it.
+tal::json::Value told_saved(const ComicTold& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    for (const NamedField& field : told_fields)
+        if (std::string text = told_in(one, field.field); !text.empty()) made.put(std::string{field.kept}, std::move(text));
+
+    return made;
+}
+
+// What `record` keeps (`told_saved`).
+ComicTold told_kept(const tal::json::Value& record) {
+    ComicTold made;
+
+    if (record.kind() != tal::json::Kind::object) return made;
+
+    for (const NamedField& field : told_fields) {
+        const tal::json::Value* found = record.find(field.kept);
+
+        if (found == nullptr || found->kind() != tal::json::Kind::string) continue;
+
+        if (field.held != nullptr) made.*field.held = found->string();
+        else if (const int year = std::atoi(found->string().c_str()); year > 0) made.year = year;
+    }
+
+    return made;
+}
+
+// The changes `all` as the files of twa keep them.
+tal::json::Value changes_saved(const std::vector<ComicChange>& all) {
+    tal::json::Value made = tal::json::Value::array();
+
+    for (const ComicChange& one : all) {
+        tal::json::Value each = tal::json::Value::object();
+
+        each.put("field", std::string{named_of(one.field).kept});
+        each.put("was", one.was);
+        each.put("as", one.as);
+        made.push(std::move(each));
+    }
+
+    return made;
+}
+
+// The changes `record` keeps (`changes_saved`).
+std::vector<ComicChange> changes_kept(const tal::json::Value& record) {
+    std::vector<ComicChange> made;
+
+    for (std::size_t at = 0; record.kind() == tal::json::Kind::array && at < record.size(); ++at) {
+        const tal::json::Value& each = record.at(at);
+        const auto text = [&each](std::string_view name) {
+            const tal::json::Value* found = each.kind() == tal::json::Kind::object ? each.find(name) : nullptr;
+
+            return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
+        };
+        const std::string kept = text("field");
+        const auto field = std::find_if(told_fields.begin(), told_fields.end(), [&kept](const NamedField& one) { return one.kept == kept; });
+
+        if (field != told_fields.end()) made.push_back(ComicChange{field->field, text("was"), text("as")});
+    }
+
+    return made;
 }
 
 // Whether `name` says itself that its number is of a volume: "v03", "tom 3", "Vol. 3".
@@ -451,7 +670,7 @@ Comic agreed(Comic named, const ComicTold& told, bool marked) {
             named.form = ComicForm::volume;
             named.within.clear();
         } else if (named.form == ComicForm::alone) {
-            named.form = told.manga || bound.contains(told.format) ? ComicForm::volume : ComicForm::issue;
+            named.form = told.manga() || bound.contains(told.format) ? ComicForm::volume : ComicForm::issue;
         }
 
         named.number = number.empty() ? volume : number;

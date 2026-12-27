@@ -368,22 +368,22 @@ std::string field_said(BookField one) {
 
 // `changes` a line each, in columns: the field, what it says now ("—" for nothing) and what it is
 // to say, with where each begins and ends in the line, to be marked.
-std::vector<ChangeSaid> changes_said(const BookChanges& changes) {
+std::vector<ChangeSaid> changes_laid(const std::vector<FieldChange>& changes) {
     const std::string none = "—";
     std::vector<ChangeSaid> made;
     int widest = 0;
     int was_widest = 0;
-    const auto was_of = [&none](const BookChange& one) { return one.was.empty() ? none : one.was; };
+    const auto said_or_none = [&none](const std::string& text) { return text.empty() ? none : text; };
     const auto padded = [](std::string& text, int wide) { text.append(static_cast<std::size_t>(std::max(wide - tal::text::width(text), 0)), ' '); };
 
-    for (const BookChange& one : changes.fields) {
-        widest = std::max(widest, tal::text::width(field_said(one.field)));
-        was_widest = std::max(was_widest, std::min(tal::text::width(was_of(one)), widest_was));
+    for (const FieldChange& one : changes) {
+        widest = std::max(widest, tal::text::width(one.field));
+        was_widest = std::max(was_widest, std::min(tal::text::width(said_or_none(one.was)), widest_was));
     }
 
-    for (const BookChange& one : changes.fields) {
-        ChangeSaid line{field_said(one.field)};
-        std::string was = was_of(one);
+    for (const FieldChange& one : changes) {
+        ChangeSaid line{one.field};
+        std::string was = said_or_none(one.was);
 
         line.field_end = line.text.size();
         padded(line.text, widest);
@@ -393,11 +393,20 @@ std::vector<ChangeSaid> changes_said(const BookChanges& changes) {
         padded(was, was_widest);
         line.text += was + "  → ";
         line.as = line.text.size();
-        line.text += one.field == BookField::number ? said::books::numbers() : one.as.empty() ? none : one.as;
+        line.text += said_or_none(one.as);
         made.push_back(std::move(line));
     }
 
     return made;
+}
+
+// The changes of a book `changes` a line each (`changes_laid`).
+std::vector<ChangeSaid> changes_said(const BookChanges& changes) {
+    std::vector<FieldChange> made;
+
+    for (const BookChange& one : changes.fields) made.push_back(FieldChange{field_said(one.field), one.was, one.field == BookField::number ? said::books::numbers() : one.as});
+
+    return changes_laid(made);
 }
 
 // The numbers the place `place` in the library gives a part of a recording: that before " - " in

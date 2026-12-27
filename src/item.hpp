@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +60,8 @@ struct Item {
 [[nodiscard]] tal::Path library_trash(const tal::Path& root);
 
 [[nodiscard]] tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock = {});
+
+[[nodiscard]] tal::Path free_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock, std::set<std::string>& taken);
 
 [[nodiscard]] std::optional<tal::Path> library_of_trash(const tal::Path& folder);
 

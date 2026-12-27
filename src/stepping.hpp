@@ -19,7 +19,7 @@
 namespace twa {
 
 struct TidyStep {
-    enum class Deed { make, move, clear, copy, trash, tag };
+    enum class Deed { make, move, clear, copy, trash, tag, bind };
 
     Deed deed = Deed::move;
     tal::Path from{};
@@ -66,6 +66,8 @@ struct TidyLog {
 [[nodiscard]] tal::Task<void> remove_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
 
 [[nodiscard]] TidyStep tag_step(const Operation::Trace& one);
+
+[[nodiscard]] TidyStep bind_step(tal::Path from, tal::Path to, ComicBinding binding);
 
 [[nodiscard]] std::optional<Operation::Trace> trace_of(const TidyStep& step);
 

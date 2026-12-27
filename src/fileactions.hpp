@@ -94,7 +94,7 @@ public:
 
     void start_save(PropertiesCard& card, std::vector<Change> changes);
 
-    void start_tagging(BookCard& card, std::vector<Operation::Trace> steps);
+    void start_tagging(TaggedCard& card, std::vector<Operation::Trace> steps);
 
     void start_check(PropertiesCard& card);
 
@@ -167,7 +167,7 @@ private:
 
     [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 
-    [[nodiscard]] tal::Task<void> tag(std::weak_ptr<BookCard> card, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
+    [[nodiscard]] tal::Task<void> tag(std::weak_ptr<TaggedCard> card, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
 
     [[nodiscard]] tal::Task<void> paste_into(tal::Port<tal::fs::Files> files, tal::Path to);
 

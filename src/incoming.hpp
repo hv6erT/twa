@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -140,6 +141,7 @@ struct Arrival {
     std::optional<Book> tagging{};
     bool removed = false;
     std::vector<tal::Path> leaving{};
+    std::map<std::string, std::vector<ComicChange>> describing{};
 };
 
 [[nodiscard]] tal::Task<void> note_folders_made(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted);

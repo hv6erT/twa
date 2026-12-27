@@ -537,11 +537,13 @@ std::vector<std::size_t> Intake::offered(std::size_t item) const {
 
 // Space on the item `item`: it goes in or not; one kept out stays out (but junk under review, which
 // goes into the trash or not). One that meets what is there and was to be skipped goes in as the
-// comparison proposes, or as both when that is to skip.
+// comparison proposes, or as both when that is to skip. A folder of scans waits for its name.
 void Intake::toggle(std::size_t item) {
     if (running_ || item >= items_.size() || (items_[item].kept != Kept::none && items_[item].flaws.empty())) return;
 
     Item& one = items_[item];
+
+    if (unnamed_scans(one.known) && !one.chosen) return;
 
     one.chosen = !one.chosen;
     one.touched = true;
@@ -685,7 +687,8 @@ void Intake::restore(std::size_t item) {
 }
 
 // The item `item` named as the search of the sources chose (`made`): it goes where that puts it,
-// compared anew with what is there, decided now by the person. Nothing for a choice that puts it nowhere.
+// compared anew with what is there, decided now by the person. Nothing for a choice that puts it
+// nowhere.
 void Intake::identify(std::size_t item, Recognized made) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none || (made.standing != Standing::moving && made.standing != Standing::placed)) return;
 
@@ -890,8 +893,9 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
 // "Carry in": once all is weighed, the steps that carry the chosen items in (`shelving_of`, through
 // the sieve) are told for the queue (`shelve`), the tracks of an album that go as its twins are
 // settled put aside and not placed, and, when the library corrects tags (`Library::retag`), an
-// album's tags written from its release (chosen, or found to furnish it) and a book's from its name
-// (`tags_changed`); nothing while weighing, with nothing chosen, or a second time.
+// album's tags written from its release (chosen, or found to furnish it), a book's from its name
+// (`tags_changed`) and what the files of comics say (`Item::describing`); nothing while weighing,
+// with nothing chosen, or a second time.
 void Intake::run() {
     if (running_ || recognizing() || chosen() + removed() == 0) return;
 
@@ -921,6 +925,8 @@ void Intake::run() {
         if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
 
         if (tags_changed(one).files > 0) made.tagging = book_of(one.known);
+
+        made.describing = one.describing.says;
 
         for (const std::string& file : tracks_aside(one)) {
             made.aside.push_back(joined_under(root_, file));
@@ -1524,12 +1530,14 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
         tell_changed();
         co_await furnish(item, turn);
 
+        if (current(item, turn)) describe(item);
+
         if (reviewing_ && current(item, turn)) note_flaws(item);
 
         if (current(item, turn)) {
             Item& named = items_[item];
 
-            if (named.touched && !named.toggled && named.kept == Kept::none && named.known.standing == Standing::placed && !named.clash) named.chosen = !named.adds.empty() || tags_changed(named).files > 0;
+            if (named.touched && !named.toggled && named.kept == Kept::none && named.known.standing == Standing::placed && !named.clash) named.chosen = !named.adds.empty() || tags_changed(named).files > 0 || !named.describing.says.empty();
         }
     }
 
@@ -1552,10 +1560,10 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
 // or a picture too small (its adds); of an album, when reported, its tracks out of order (`uneven`:
 // a number held twice; its gaps the suggestions tell) and a track in two formats (`twin`); of a
 // series of comics, its gaps and what it holds twice (`uneven`) and files that cannot be opened
-// (`broken`), each when reported; of a
-// book, tags or a package that say it otherwise, where the library corrects them (`tags`). It goes
-// to be put right when it is out of them and something is to be done (a gap alone is only said),
-// unless it is still to be decided, or was chosen by hand.
+// (`broken`) or say nothing (`missing`), each when reported; of a book, tags or a package that say
+// it otherwise, and of comics what their files say so, where the library corrects them (`tags`). It
+// goes to be put right when it is out of them and something is to be done (a gap alone is only
+// said), unless it is still to be decided, or was chosen by hand.
 void Intake::note_flaws(std::size_t item) {
     Item& one = items_[item];
 
@@ -1591,12 +1599,14 @@ void Intake::note_flaws(std::size_t item) {
         if (reviewing_ && one.known.comics && one.known.albums == 0) {
             const std::vector<ShelvedVolume>& all = one.known.comics->all;
 
-            if (reports_.albums && one.foldered && !comic_gaps(comics_of(one.known)).empty()) one.flaws.push_back(Flaw::uneven);
+            if (reports_.albums && one.foldered && !all.empty() && !all.front().scans && !comic_gaps(comics_of(one.known)).empty()) one.flaws.push_back(Flaw::uneven);
 
             if (reports_.broken && std::any_of(all.begin(), all.end(), [](const ShelvedVolume& volume) { return volume.broken; })) one.flaws.push_back(Flaw::broken);
+
+            if (reports_.missing && one.describing.bare > 0) one.flaws.push_back(Flaw::missing);
         }
 
-        if (reviewing_ && tags_changed(one).files > 0) one.flaws.push_back(Flaw::tags);
+        if (reviewing_ && (tags_changed(one).files > 0 || !one.describing.says.empty())) one.flaws.push_back(Flaw::tags);
     }
 
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
@@ -2109,14 +2119,14 @@ tal::Task<void> Intake::find_film_adds(Item one, Furnished& made) {
 // What an album `one` coming in is furnished with (`made`), from MusicBrainz and the Cover Art
 // Archive, its release the one chosen for it (`AlbumInquired`), else known by the tags of its
 // tracks, else, in its place, the one the person chose before (`decisions_`, `Furnished::decided`),
-// else the one the sources judge certain: its
-// cover (`Furnish::covers`), unless it brings its own or its folder has one; its description and
-// its artist's (`Furnish::music`), unless they are there. Nothing for the albums of an artist; `why`
-// says what could not be had, `lacking` what it lacks all the same. Under review, an album in its
-// place is furnished in its own folder; a cover too small there gives way to a wider one (`narrow`,
-// how wide it was); only what is reported is sought, and the sources are asked only when the album
-// lacks anything, or when the library corrects tags (`Library::retag`). The release found goes with
-// what it is furnished with (`Furnished::release`), with its count of tracks.
+// else the one the sources judge certain: its cover (`Furnish::covers`), unless it brings its own
+// or its folder has one; its description and its artist's (`Furnish::music`), unless they are
+// there. Nothing for the albums of an artist; `why` says what could not be had, `lacking` what it
+// lacks all the same. Under review, an album in its place is furnished in its own folder; a cover
+// too small there gives way to a wider one (`narrow`, how wide it was); only what is reported is
+// sought, and the sources are asked only when the album lacks anything, or when the library
+// corrects tags (`Library::retag`). The release found goes with what it is furnished with
+// (`Furnished::release`), with its count of tracks.
 tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
     const bool in_place = reviewing_ && one.known.standing == Standing::placed;
     const bool missing = !reviewing_ || reports_.missing;
@@ -2357,11 +2367,12 @@ std::optional<std::string> Intake::decision_key_of(const Item& one) const {
     return decision_key(one.entry.where, one.foldered, *measure, this_year(clock_));
 }
 
-// What a decision about the item `one` is kept by once it lies where it goes (`Recognized::target`),
-// as the next review of the library meets it there: a film in the folder of its file, an album in
-// its folder, a file of sound as itself. A person who decided an item once is not asked again
-// after it was put in its place under the name the decision gave it. None for an item going
-// nowhere, for an episode (a series is reviewed as a whole) and before its measure is known.
+// What a decision about the item `one` is kept by once it lies where it goes
+// (`Recognized::target`), as the next review of the library meets it there: a film in the folder of
+// its file, an album in its folder, a file of sound as itself. A person who decided an item once is
+// not asked again after it was put in its place under the name the decision gave it. None for an
+// item going nowhere, for an episode (a series is reviewed as a whole) and before its measure is
+// known.
 std::optional<std::string> Intake::decision_key_there(const Item& one) const {
     const std::optional<std::uint64_t> measure = decision_measure(one);
     std::string target = one.known.target;

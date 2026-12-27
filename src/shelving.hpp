@@ -97,6 +97,11 @@ struct ShelvedVolume {
     bool broken = false;
     bool guessed = false;
     bool manga = false;
+    bool sealed = false;
+    bool scans = false;
+    bool cbz = false;
+    std::uint64_t size = 0;
+    std::optional<ComicTold> told{};
 
     friend bool operator==(const ShelvedVolume&, const ShelvedVolume&) = default;
 };

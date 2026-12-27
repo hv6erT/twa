@@ -777,6 +777,108 @@ const ComicVolume* volume_of(const ComicEdition& one, const Comic& known) {
     return made;
 }
 
+// The series `at` of `all` first, then the same one at the other sources, as they were `judged`.
+std::vector<const ComicEdition*> same_series(const std::vector<ComicEdition>& all, const ComicsJudged& judged, std::size_t at) {
+    std::vector<const ComicEdition*> made;
+
+    if (at >= all.size() || judged.groups.size() != all.size()) return made;
+
+    made.push_back(&all[at]);
+
+    for (std::size_t one = 0; one < all.size(); ++one)
+        if (one != at && judged.groups[one] == judged.groups[at]) made.push_back(&all[one]);
+
+    return made;
+}
+
+// What the file of the comic `one`, which says `told`, is to say of it for `server`: its series,
+// its number and its title as it is named (`told_as`), and what the file does not say as the
+// editions `known` of its series do: who wrote and drew it, and that a manga of Japan is read from
+// right to left. Who published and translated it, when and in what language are of one edition, so
+// they are taken only where the person has `chosen` the series or the file has the title of a
+// volume of it, and only where those volumes agree. What Comic Vine alone knows is never written,
+// for its terms allow no copy of its data elsewhere: neither a title the comic has from there.
+ComicTold comic_described(const Comic& one, const ComicTold& told, Server server, const std::vector<const ComicEdition*>& known, bool chosen) {
+    const std::string title = words_key(one.title);
+    const std::string stated = words_key(told.title);
+    std::vector<const ComicVolume*> volumes;
+    std::vector<const ComicEdition*> open;
+    bool open_title = false;
+    bool vine_title = false;
+    Comic named = one;
+
+    for (const ComicEdition* edition : known) {
+        const bool plain = plain_numbers(*edition);
+        const bool vine = edition->source == "comicvine";
+
+        if (!vine) open.push_back(edition);
+
+        for (const ComicVolume& volume : edition->volumes) {
+            const std::string its = words_key(volume.title);
+            const bool titled = titled_alike(its, title);
+
+            if (titled) (vine ? vine_title : open_title) = true;
+
+            if (vine || (!title.empty() && !its.empty() && !titled)) continue;
+
+            if (numbered_alike(volume, one, plain) || (titled && one.number.empty()) || (one.form == ComicForm::alone && volume.form == ComicForm::alone)) volumes.push_back(&volume);
+        }
+    }
+
+    if (told.title.empty() && vine_title && !open_title) named.title.clear();
+
+    ComicTold made = told_as(named, told, server);
+    ComicPeople people;
+
+    for (const ComicVolume* volume : volumes)
+        if (people.empty()) people = volume->people;
+
+    for (const ComicEdition* edition : open)
+        if (people.empty()) people = edition->people;
+
+    if (made.writer.empty() && made.artist.empty() && people.writers.empty()) made.writer = people_joined(people.authors);
+
+    if (made.writer.empty()) made.writer = people_joined(people.writers);
+
+    if (made.artist.empty()) made.artist = people_joined(people.artists);
+
+    if (made.reading.empty() || made.reading == "Unknown")
+        if (std::any_of(open.begin(), open.end(), [](const ComicEdition* edition) { return edition->manga && edition->country == "JP"; })) made.reading = "YesAndRightToLeft";
+
+    if (!chosen) std::erase_if(volumes, [&stated](const ComicVolume* volume) { return !titled_alike(words_key(volume->title), stated); });
+
+    if (volumes.empty()) return made;
+
+    // What the volumes say by `said`, where they say one thing.
+    const auto agreed = [&volumes](const auto& said) {
+        std::string found;
+
+        for (const ComicVolume* volume : volumes) {
+            const std::string its = said(*volume);
+
+            if (its.empty()) continue;
+
+            if (!found.empty() && its != found) return std::string{};
+
+            found = its;
+        }
+
+        return found;
+    };
+
+    if (made.publisher.empty()) made.publisher = agreed([](const ComicVolume& volume) { return volume.publisher; });
+
+    if (made.translator.empty()) made.translator = agreed([](const ComicVolume& volume) { return people_joined(volume.people.translators); });
+
+    if (!made.year)
+        if (const std::string year = agreed([](const ComicVolume& volume) { return volume.year ? std::to_string(*volume.year) : std::string{}; }); !year.empty()) made.year = std::stoi(year);
+
+    for (const ComicEdition* edition : open)
+        if (made.language.empty() && !edition->volumes.empty()) made.language = edition->language;
+
+    return made;
+}
+
 // The last volume `one` tells of: the highest number of those it holds, or how many there are; none
 // when it says neither.
 std::optional<int> last_volume(const ComicEdition& one) {

@@ -166,23 +166,13 @@ std::string renamed_with(std::string_view name, std::string_view old_stem, std::
     return std::string{new_stem} + std::string{name.substr(old_stem.size())};
 }
 
-// Notes `what` of the library at `root` as put aside into its trash, before the rest, once: under
-// a name of its own there (`put_aside`), "name (2)" and on when another put aside by the same steps
-// took that name (`noted`).
+// Notes `what` of the library at `root` as put aside into its trash, before the rest, once, under a
+// name of its own there (`free_aside`).
 tal::Task<void> put_aside_step(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path what, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
     if (!noted.insert("aside of " + what.text()).second) co_return;
 
     co_await note_folders_made(files, root, library_trash(root), before, noted);
-
-    const std::string stem{what.stem()};
-    const std::string extension{what.extension()};
-    tal::Path to = put_aside(root, what.name(), clock);
-
-    for (int number = 2; noted.contains(to.text()); ++number)
-        to = put_aside(root, stem + " (" + std::to_string(number) + ")" + (extension.empty() ? std::string{} : "." + extension), clock);
-
-    noted.insert(to.text());
-    before.push_back(Operation::Trace{Operation::Deed::moved, what, to, {}, {}, {}});
+    before.push_back(Operation::Trace{Operation::Deed::moved, what, free_aside(root, what.name(), clock, noted), {}, {}, {}});
 }
 
 // Notes the film `present` of the library at `root` put aside with the files of its name.
@@ -1089,6 +1079,31 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
     }
 }
 
+// How the comic at `source` (`from` of those of `one`) is written on its way to `target` in the
+// library at `root`: with what its ComicInfo.xml is to say (`Arrival::describing`), or as a CBZ of
+// another archive or of scans; none for one that goes as it is. What it was made from goes into the
+// library's trash when it is `moving` or lies in the library, at the moment of `clock`.
+Boxed<ComicBinding> binding_for(const Arrival& one, const std::string& from, const tal::Path& source, const tal::Path& target, const tal::Path& root, bool moving, const tal::Port<tal::Clock>& clock,
+                                std::set<std::string>& noted) {
+    if (!one.known.comics) return {};
+
+    const std::vector<ShelvedVolume>& all = one.known.comics->all;
+    const auto volume = std::find_if(all.begin(), all.end(), [&from](const ShelvedVolume& other) { return other.from == from; });
+    const auto says = one.describing.find(from);
+
+    if (volume == all.end() || (!volume->scans && !volume->cbz && says == one.describing.end())) return {};
+
+    ComicBinding made;
+
+    if (says != one.describing.end()) made.says = says->second;
+
+    if (moving || one.reviewed) made.kept = free_aside(root, source.name(), clock, noted);
+
+    if (source.same(target)) made.fresh = free_aside(root, "rewritten-" + std::string{source.name()}, clock, noted);
+
+    return made;
+}
+
 }
 
 // The steps in `made` that carry `one`, an album (or the albums of an artist) coming, file by file
@@ -1097,8 +1112,9 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
 // taken away after a move, the deepest first. The pairs are under the folder the entry was
 // recognized in, which its place `now` there tells, or whole paths for an entry outside it; the
 // folders left are those of the entry and of what came with it (`Arrival::leaving`). What lies
-// there now but goes first (`gone`) does not hold a place.
-tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<tal::Path> gone) {
+// there now but goes first (`gone`) does not hold a place. A comic is written anew on its way where
+// it is to say something or to be a CBZ (`binding_for`).
+tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<tal::Path> gone, tal::Port<tal::Clock> clock) {
     const tal::Path base = base_of(one);
     std::vector<tal::Path> left;
     const auto emptying = [&one](const tal::Path& folder) {
@@ -1110,7 +1126,9 @@ tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, co
         const tal::Path source = placed_under(base, from);
         const tal::Path target = joined_under(root, to);
         const bool leaving = std::any_of(gone.begin(), gone.end(), [&target](const tal::Path& was) { return target.same(was) || target.within(was); });
-        const bool standing = !leaving && co_await there(files, target);
+        Boxed<ComicBinding> binding = binding_for(one, from, source, target, root, moving, clock, noted);
+        const bool rewriting = binding && source.same(target);
+        const bool standing = !leaving && !rewriting && co_await there(files, target);
 
         if (standing) continue;
 
@@ -1126,7 +1144,7 @@ tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, co
         } catch (const tal::Trouble&) {
         }
 
-        made.placings.push_back(Operation::Placing{entry, target});
+        made.placings.push_back(Operation::Placing{entry, target, std::move(binding)});
 
         for (tal::Path up = source.parent(); moving && emptying(up); up = up.parent())
             if (std::find_if(left.begin(), left.end(), [&up](const tal::Path& held) { return held.same(up); }) == left.end()) left.push_back(up);
@@ -1189,6 +1207,14 @@ tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting r
         if (sound(one.source.where.name())) sounds.push_back(one.source.where);
 
     for (Operation::Placing& one : placings) {
+        // A folder of scans goes whole, as one comic.
+        if (one.binding && folder_like(one.source)) {
+            seen.push_back(Sifted{one.source.where, std::string{one.source.where.name()}, Vetted{}, one.to});
+            made.placings.push_back(std::move(one));
+
+            continue;
+        }
+
         if (!folder_like(one.source)) {
             const std::string place{one.source.where.name()};
             const std::string judged{comic_bound(one.to.name()) ? one.to.name() : one.source.where.name()};
@@ -1343,7 +1369,8 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
             for (std::size_t at = 0; at < tracks.size() && at < after.size(); ++at) {
                 if (std::any_of(one.aside.begin(), one.aside.end(), [&](const tal::Path& gone) { return gone.same(tracks[at].where); })) continue;
 
-                // The tags as the file holds them, not as they are read for naming (`track_tidied`).
+                // The tags as the file holds them, not as they are read for naming
+                // (`track_tidied`).
                 Track held;
 
                 held.where = tracks[at].where;
@@ -1397,6 +1424,12 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
         if (album && !one.known.comics && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, lists);
 
+        // Comics in their place that are to say something else are written anew there.
+        if (one.reviewed && one.known.standing == Standing::placed && one.known.comics && !one.describing.empty()) {
+            std::erase_if(one.known.inside, [&one](const auto& pair) { return !one.describing.contains(pair.first); });
+            co_await shelve_album(files, root, one, false, made, noted, {}, clock);
+        }
+
         if (one.reviewed && one.known.standing == Standing::placed) {
             for (const auto& [from, to] : nested.subtitles) {
                 tal::fs::Entry entry;
@@ -1444,17 +1477,17 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
                 co_await put_aside_step(files, root, one.clash->present, clock, made.before, noted);
             }
 
-            co_await shelve_album(files, root, one, moving, made, noted, std::move(gone));
+            co_await shelve_album(files, root, one, moving, made, noted, std::move(gone), clock);
 
             continue;
         }
 
-        // A series: each episode, with what is its own, named by the series as it is recognized (its
-        // title and years, not those of the episode's file) into the series' folder; one already
-        // there stays unless it is replaced. Under review, where the series joins another folder of
-        // itself, an episode both hold is settled alone by their releases (`compared`): the worse,
-        // or the same bytes, goes into the library's trash; both stay when neither wins. What else
-        // lies in the folder goes into the series'.
+        // A series: each episode, with what is its own, named by the series as it is recognized
+        // (its title and years, not those of the episode's file) into the series' folder; one
+        // already there stays unless it is replaced. Under review, where the series joins another
+        // folder of itself, an episode both hold is settled alone by their releases (`compared`):
+        // the worse, or the same bytes, goes into the library's trash; both stay when neither wins.
+        // What else lies in the folder goes into the series'.
         if (one.known.episodes > 0 && folder) {
             const tal::Path series = root / parts_of(one.known.target).front();
             const std::vector<DiskEpisode> coming = co_await episodes_of(files, one.entry.where, now);
@@ -1727,9 +1760,10 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     co_return made;
 }
 
-// The language of subtitles lying in a folder of their own ("Subs/Polish.srt", "Subs/2_English.srt"):
-// the word before the extension as for subtitles beside a film (`subtitle_language`), else the name
-// itself without a number in front when it names a language twa knows; empty otherwise.
+// The language of subtitles lying in a folder of their own ("Subs/Polish.srt",
+// "Subs/2_English.srt"): the word before the extension as for subtitles beside a film
+// (`subtitle_language`), else the name itself without a number in front when it names a language
+// twa knows; empty otherwise.
 std::string nested_language(std::string_view name) {
     std::string made = subtitle_language(name);
 

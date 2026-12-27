@@ -547,12 +547,12 @@ TRIAL("Sources of comics: the card") {
 
     std::string lines = joined(view->lines());
 
-    for (const std::string& one : {std::string{"Zdrada  → Zdradzona czarodziejka"}, std::string{"Van Hamme  → Jean Van Hamme"}, std::string{"Grzegorz Rosiński"}, std::string{"Egmont Polska"}, twa::said::comics::both()}) OUGHT(lines.find(one) != std::string::npos);
+    for (const std::string& one : {"Zdrada  · " + twa::said::comics::at_source("Zdradzona czarodziejka"), "Van Hamme  · " + twa::said::comics::at_source("Jean Van Hamme"), std::string{"Grzegorz Rosiński"}, std::string{"Egmont Polska"}, twa::said::comics::now_and_then()}) OUGHT(lines.find(one) != std::string::npos);
 
     shelf_card->point("Thorgal v09.cbz");
     settled();
     lines = joined(view->lines());
-    OUGHT(lines.find(twa::said::comics::no_info()) != std::string::npos && lines.find("—  → Łucznicy") != std::string::npos);
+    OUGHT(lines.find(twa::said::comics::no_info()) != std::string::npos && lines.find("—  · " + twa::said::comics::at_source("Łucznicy")) != std::string::npos);
 
     for (const std::string& name : {std::string{"Thorgal v10.cbz"}, std::string{"Thorgal v11.pdf"}}) {
         shelf_card->point(name);

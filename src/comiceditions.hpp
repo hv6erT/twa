@@ -95,6 +95,10 @@ struct ComicsJudged {
 
 [[nodiscard]] const ComicVolume* volume_of(const ComicEdition& one, const Comic& known);
 
+[[nodiscard]] std::vector<const ComicEdition*> same_series(const std::vector<ComicEdition>& all, const ComicsJudged& judged, std::size_t at);
+
+[[nodiscard]] ComicTold comic_described(const Comic& one, const ComicTold& told, Server server, const std::vector<const ComicEdition*>& known, bool chosen);
+
 [[nodiscard]] std::optional<int> last_volume(const ComicEdition& one);
 
 [[nodiscard]] std::string people_joined(const std::vector<std::string>& all);

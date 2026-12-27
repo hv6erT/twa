@@ -588,8 +588,9 @@ prevail. Kavita and Komga get the same layout: a folder for each series, the fil
 The series, the number, the title and the year come from `ComicInfo.xml` in the file, then from the
 name of the file and of the folder. A bare number is a volume, `#` an issue and `SP` a special. A
 title with a digit stays out of the name, since the server would take it for a number. A ZIP, RAR or
-7z of pictures alone is a comic too, and gets the ending CBZ, CBR or CB7. A folder of loose pictures
-has to be packed into a CBZ first.
+7z of pictures alone is a comic too, and gets the ending CBZ, CBR or CB7. A folder of scans (loose
+pictures) waits to be decided until Alt+R names it, then goes in as one CBZ: the pages by their
+numbers, 2 before 10. Other files in it stay where they are.
 
 The column "No." shows the number, and "Contents" how many volumes there are and what is missing
 ("3 volumes · missing 1, 4"); such a series has the sign "!". In the folder of a series the volumes it
@@ -619,10 +620,36 @@ Alt+I on a comic opens its card: the cover, which is the first page, the pages a
 shows the authors, the missing volumes with their titles and up to which volume the source knows the
 series.
 
-The review (Alt+U) reports a wrong place or name, gaps and repeats in the numbers, damaged archives
-and junk. It asks the sources only of series to be decided or moved, and adds no titles to files in
-their place. In the settings of Kavita and Komga it is worth excluding the folder `.twa`, so that
-the server does not read the trash of the library.
+The review (Alt+U) reports a wrong place or name, gaps and repeats in the numbers, damaged archives,
+junk and files without a description. It asks the sources only of series to be decided, moved or
+described, and does not rename files that lie in their place. In the settings of Kavita and Komga it
+is worth excluding the folder `.twa`, so that the server does not read the trash of the library.
+
+### The description in the file and the change to CBZ
+
+Kavita and Komga take the title, the series and the number from `ComicInfo.xml` inside the archive.
+Two switches in the options of the library, both off at first, let twa write there:
+
+- "Write ComicInfo.xml into CBZ" writes the series, the number and the title by the name the comic has
+  in the library, and from the sources the writer and the artist. The publisher, the translator, the
+  year and the language come from one edition only: the one you chose, or one with the title the file
+  has. What the sources know goes only into empty fields, the other fields stay as they were, and
+  the data of Comic Vine is never written.
+- "Turn CBR, CB7 and CBT into CBZ" writes the same pages, byte for byte and in the same order, into a
+  CBZ. The description can be written only into a CBZ.
+
+It happens as comics come in and in the review; the pane shows what the file says now and what it is
+to say. A volume gets `Volume` for Kavita and `Number` for Komga, as each of them reads it. PDFs,
+archives with a password and damaged ones stay as they are.
+
+The file as it was goes into the trash of the library, and the window says beforehand how much that
+takes. After a copy it simply stays where it was copied from. Ctrl+Z brings the file back byte for
+byte. An operation cut short leaves no half-written file, and it can be finished or taken back.
+
+In the card (Alt+I) Enter on a field with a pencil changes it, and Ctrl+S writes the description,
+also while the switch is off. twa asks before it turns a CBR, CB7 or CBT into a CBZ, and on the
+folder of a series before it writes all its volumes. The card changes the description only; the name
+of the file is put right by the review.
 
 ## Options
 

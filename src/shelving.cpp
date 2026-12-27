@@ -369,8 +369,8 @@ Clues Recognized::clues() const {
 // `one` with what the sources said of it (`said`): kept for the decision, and when one film is
 // certain, named by it where the layout of `server` puts it. The title is the one the library's
 // `titling` rules (`spelled`), whatever the disk calls it. The year stays when it is one of the
-// source's years, else it is the first (the premiere). Its length is the source's when the disk knows none. An episode
-// whose season or number is not known goes nowhere: it stays to be decided.
+// source's years, else it is the first (the premiere). Its length is the source's when the disk
+// knows none. An episode whose season or number is not known goes nowhere: it stays to be decided.
 Recognized settled(Recognized one, Consulted said, Server server, Titling titling) {
     one.consulted = std::move(said);
 
@@ -685,8 +685,8 @@ Recognized episode_named(const Recognized& series, Recognized file, const Teleca
 namespace {
 
 // A sound file that may be a track of an album: where it is, the disc its folder names, the folder
-// it is in within the album's ("" for the album's own), and whether it is taken as a track (those of
-// other folders only once a playlist lists them).
+// it is in within the album's ("" for the album's own), and whether it is taken as a track (those
+// of other folders only once a playlist lists them).
 struct TrackFile {
     tal::Path where{};
     std::optional<int> disc{};
@@ -1553,11 +1553,11 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
     co_await finish(generation);
 }
 
-// Ends a pass of the recognition from the disk; once the last of them ends (`runs_`), in a library of
-// films runs of numbered names taken as episodes (`number_runs`), told, what was seen written to the
-// library, then the sources asked of what the disk does not settle (said to be asked at once, so
-// that nobody takes the recognition for done before they answer). Nothing once another start or a
-// stop came (`generation`).
+// Ends a pass of the recognition from the disk; once the last of them ends (`runs_`), in a library
+// of films runs of numbered names taken as episodes (`number_runs`), told, what was seen written to
+// the library, then the sources asked of what the disk does not settle (said to be asked at once,
+// so that nobody takes the recognition for done before they answer). Nothing once another start or
+// a stop came (`generation`).
 tal::Task<void> Recognition::finish(std::uint64_t generation) {
     if (runs_ > 0 && --runs_ > 0) co_return;
 
@@ -2000,11 +2000,11 @@ void Recognition::rename_decided(Recognized& one, const tal::Path& where) const 
 }
 
 // What the disk says of `one` in a library of books: a file or a folder that is one book
-// (`books_read`, `book_recognized`), or a folder that holds more of them (`books_recognized`). One in
-// the library goes by the name the person gave it there before (`rename_decided`). One
-// coming in goes where it is already (`book_home`), whatever the year it says. Where the server
-// names no narrator, a recording that would meet another one's, read by somebody else, is told
-// apart by hers. The folders read come into `folders`.
+// (`books_read`, `book_recognized`), or a folder that holds more of them (`books_recognized`). One
+// in the library goes by the name the person gave it there before (`rename_decided`). One coming in
+// goes where it is already (`book_home`), whatever the year it says. Where the server names no
+// narrator, a recording that would meet another one's, read by somebody else, is told apart by
+// hers. The folders read come into `folders`.
 tal::Task<Recognized> Recognition::booked(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const {
     const bool shelved = one.where.within(root_) && !one.where.same(root_);
     std::vector<std::string> above;
@@ -2061,7 +2061,7 @@ tal::Task<Recognized> Recognition::strung(tal::fs::Entry one, std::vector<tal::f
     const std::shared_ptr<SeriesFolders> series = series_ != nullptr ? series_ : std::make_shared<SeriesFolders>();
     ComicsFound found = comics_decided(co_await comics_read(files_, one, std::move(above), now_, folders), root_, decisions_, now_);
 
-    co_return co_await comics_recognized(files_, root_, one, std::move(found), series, now_);
+    co_return co_await comics_recognized(files_, root_, one, std::move(found), series, library_.convert, now_);
 }
 
 // What the disk says of `one` in a library of music: a folder of tracks is an album

@@ -165,6 +165,7 @@ add_library(twa-core STATIC
   src/folderview.cpp
   src/habits.cpp
   src/evidence.cpp
+  src/exchanging.cpp
   src/inquiry.cpp
   src/nfo.cpp
   src/item.cpp
@@ -229,6 +230,7 @@ add_library(twa-core STATIC
   src/booksources.cpp
   src/comicintake.cpp
   src/comiccard.cpp
+  src/comicfiles.cpp
   src/comiceditions.cpp
   src/comics.cpp
   src/comicsources.cpp

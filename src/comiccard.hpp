@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,17 +19,19 @@
 #include "chips.hpp"
 #include "comiceditions.hpp"
 #include "comicshelf.hpp"
-#include "following.hpp"
 #include "inquiry.hpp"
 #include "itemforms.hpp"
 #include "sources.hpp"
+#include "taggedcard.hpp"
 #include "view.hpp"
 
 namespace twa {
 
-class ComicCard : public Following {
+class ComicCard : public TaggedCard {
 public:
     enum class Stage { none, reading, ready };
+
+    enum class Writing { none, gathering, asking, going };
 
     explicit ComicCard(tal::Port<tal::fs::Files> files, std::vector<std::shared_ptr<Source>> sources = {});
 
@@ -62,6 +65,40 @@ public:
 
     [[nodiscard]] std::uint64_t pictured() const { return pictured_; }
 
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const override { return files_; }
+
+    [[nodiscard]] std::string tagged_name() const override { return comics_titled(there_.known); }
+
+    [[nodiscard]] bool showing(const tal::Path& file) const override;
+
+    void take_tagged(std::string why) override;
+
+    void relook() override;
+
+    [[nodiscard]] const ComicVolume* volume() const;
+
+    [[nodiscard]] bool single() const;
+
+    [[nodiscard]] bool writable() const;
+
+    [[nodiscard]] ComicTold told() const;
+
+    [[nodiscard]] ComicTold described() const;
+
+    [[nodiscard]] const Comic& named() const { return named_; }
+
+    [[nodiscard]] Writing writing() const { return writing_; }
+
+    [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    [[nodiscard]] std::size_t gathered() const { return steps_.size(); }
+
+    bool type(ComicField field, std::string text);
+
+    void write();
+
+    void answer(bool going);
+
     void consult(std::vector<std::shared_ptr<Source>> sources);
 
 protected:
@@ -76,10 +113,21 @@ private:
 
     [[nodiscard]] tal::Task<void> ask_sources(std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> gather(std::uint64_t generation);
+
+    void ask_written();
+
     tal::Port<tal::fs::Files> files_;
     std::vector<std::shared_ptr<Source>> sources_;
     std::shared_ptr<Inquiry> inquiry_;
+    std::optional<tal::fs::Entry> entry_;
     tal::Path root_;
+    Library library_;
+    Comic named_;
+    std::map<ComicField, std::string> typed_;
+    Writing writing_ = Writing::none;
+    std::string trouble_;
+    std::vector<Operation::Trace> steps_;
     Stage stage_ = Stage::none;
     ComicThere there_;
     ComicsHeard heard_;
@@ -89,6 +137,7 @@ private:
     std::uint64_t pictured_ = 0;
     std::uint64_t generation_ = 0;
     tal::Scope looks_;
+    tal::Scope writes_;
 };
 
 class ComicView : public View {
@@ -105,18 +154,35 @@ public:
 
     [[nodiscard]] const tal::Label& standing() const { return *standing_; }
 
+    [[nodiscard]] tal::Table& sheet() const;
+
+    [[nodiscard]] const std::string& hint() const { return *hint_->text; }
+
 private:
     class Lines;
+    class Sheet;
 
     void show();
 
+    void show_answers();
+
+    void edit_line();
+
+    void take_entered(const std::string& text);
+
     std::shared_ptr<Lines> lines_;
-    tal::Table* sheet_ = nullptr;
+    Sheet* sheet_ = nullptr;
     HeadPicture* picture_ = nullptr;
     tal::Label* title_ = nullptr;
     tal::Label* year_ = nullptr;
     ChipFlow* chips_ = nullptr;
     tal::Label* standing_ = nullptr;
+    tal::Label* hint_ = nullptr;
+    tal::Row* answers_ = nullptr;
+    std::shared_ptr<tal::Action> save_;
+    std::shared_ptr<tal::Action> leave_;
+    std::vector<std::shared_ptr<tal::Node>> retired_;
+    std::optional<ComicField> editing_;
     std::uint64_t pictured_ = 0;
     tal::Hooks hooks_;
 };

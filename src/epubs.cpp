@@ -3,15 +3,16 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <utility>
 #include <vector>
 
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "exchanging.hpp"
 #include "leftover.hpp"
 #include "said.hpp"
-#include "trashledger.hpp"
 
 // The EPUB files of a library of books: what is read out of one, and one written anew with another
 // title, author or series in its package, the file it was kept in the library's trash.
@@ -72,44 +73,6 @@ private:
     bool replacing_ = false;
     bool given_ = false;
 };
-
-// Whether something is at `where`; what keeps it from being told is thrown.
-tal::Task<bool> stands(tal::Port<tal::fs::Files> files, tal::Path where) {
-    const std::optional<tal::fs::Entry> found = co_await files->look(where);
-
-    co_return found.has_value();
-}
-
-// Moves `out` to `kept` in the trash of its library (noted in its ledger through `records`, unless
-// it is there already) and `in` to where it was: both or neither.
-tal::Task<void> exchange(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, tal::Path kept, tal::Path in) {
-    const tal::fs::Moving anew{tal::fs::Conflict::fail};
-    const bool standing = co_await stands(files, where);
-
-    if (standing) {
-        co_await note_aside(records, where, kept);
-        co_await files->move(where, kept, anew);
-    }
-
-    std::exception_ptr failed;
-
-    try {
-        co_await files->move(in, where, anew);
-    } catch (const tal::Trouble&) {
-        failed = std::current_exception();
-    }
-
-    if (!failed) co_return;
-
-    if (standing) {
-        try {
-            co_await files->move(kept, where, anew);
-        } catch (const tal::Trouble&) {
-        }
-    }
-
-    std::rethrow_exception(failed);
-}
 
 }
 
@@ -252,33 +215,15 @@ tal::Task<void> write_epub(tal::Port<tal::fs::Files> files, tal::Path from, tal:
 // the ledger through `records`) and the new one into its place. What was cut short goes on from
 // where it was, and one done already stays done.
 tal::Task<void> exchange_epub(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, BookPackage was, BookPackage as) {
-    const bool standing = co_await stands(files, where);
-    const bool original = co_await stands(files, was.kept);
-    const bool fresh = co_await stands(files, as.kept);
+    std::function<tal::Task<void>(tal::Path, tal::Path)> writing = [files, as](tal::Path from, tal::Path to) { return write_epub(files, std::move(from), std::move(to), as); };
 
-    if (standing && original && !fresh) co_return;
-
-    if (!standing && !original) throw tal::Trouble{tal::Kind::missing, said::chronicle::gone(where.text()), where.text()};
-
-    if (!fresh) {
-        co_await files->make(as.kept.parent());
-        co_await write_epub(files, standing ? where : was.kept, as.kept, as);
-    }
-
-    co_await exchange(files, records, where, was.kept, as.kept);
+    co_await exchange_anew(files, records, where, was.kept, as.kept, std::move(writing));
 }
 
 // The EPUB at `where` as it was, byte for byte: the file it was comes back from the trash
 // (`was.kept`) and the one written anew goes there (`as.kept`).
 tal::Task<void> restore_epub(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, BookPackage was, BookPackage as) {
-    const bool original = co_await stands(files, was.kept);
-
-    // Cut short before the file it was went away, it is there still.
-    if (!original && co_await stands(files, as.kept)) co_return;
-
-    if (!original) throw tal::Trouble{tal::Kind::missing, said::chronicle::trash_gone(std::string{where.name()}), was.kept.text()};
-
-    co_await exchange(files, records, where, as.kept, was.kept);
+    co_await exchange_back(files, records, where, was.kept, as.kept);
 }
 
 }

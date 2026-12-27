@@ -9,6 +9,7 @@
 #include "tal/trouble.hpp"
 
 #include "altering.hpp"
+#include "comicfiles.hpp"
 #include "journal.hpp"
 #include "library.hpp"
 #include "moments.hpp"
@@ -24,7 +25,7 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 6> deed_names{"make", "move", "clear", "copy", "trash", "tag"};
+constexpr std::array<std::string_view, 7> deed_names{"make", "move", "clear", "copy", "trash", "tag", "bind"};
 
 // The marks a step has, one bit each, put together in a character after '0'.
 constexpr int mark_doing = 1;
@@ -179,12 +180,22 @@ TidyStep tag_step(const Operation::Trace& one) {
     return made;
 }
 
+// The step that makes the comic `from` the CBZ `to` as `binding` says.
+TidyStep bind_step(tal::Path from, tal::Path to, ComicBinding binding) {
+    TidyStep made{TidyStep::Deed::bind, std::move(from), std::move(to)};
+
+    made.as.comic = std::move(binding);
+
+    return made;
+}
+
 // The trace of `step`, done, as the journal keeps it (a thing thrown into the trash with where the
 // trash keeps it); none for a folder cleared, a move taken back making its folder again.
 std::optional<Operation::Trace> trace_of(const TidyStep& step) {
     switch (step.deed) {
         case TidyStep::Deed::clear: break;
         case TidyStep::Deed::tag: return Operation::Trace{Operation::Deed::altered, step.from, step.from, {}, step.was, step.as};
+        case TidyStep::Deed::bind: return Operation::Trace{Operation::Deed::bound, step.from, step.to, step.as.comic ? step.as.comic->kept : tal::Path{}, {}, step.as};
         case TidyStep::Deed::move: return Operation::Trace{Operation::Deed::moved, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::copy: return Operation::Trace{Operation::Deed::copied, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::trash: return Operation::Trace{Operation::Deed::trashed, step.from, {}, step.to, {}, {}};
@@ -260,7 +271,7 @@ tal::json::Value TidyLog::saved() const {
 
         if (one.noted) step.put("noted", true);
 
-        if (one.deed == TidyStep::Deed::tag) {
+        if (one.deed == TidyStep::Deed::tag || one.deed == TidyStep::Deed::bind) {
             step.put("before", alteration_saved(one.was));
             step.put("after", alteration_saved(one.as));
         }
@@ -318,7 +329,7 @@ std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
 
         if (const tal::json::Value* done = one.find("done"); done != nullptr && done->kind() == tal::json::Kind::boolean) step.done = done->boolean();
 
-        if (step.deed == TidyStep::Deed::tag) {
+        if (step.deed == TidyStep::Deed::tag || step.deed == TidyStep::Deed::bind) {
             step.was = alteration_read(one.find("before"));
             step.as = alteration_read(one.find("after"));
         }
@@ -420,6 +431,7 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
                 break;
             case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail}); break;
             case TidyStep::Deed::tag: co_await alter_entry(files, records, step.from, step.was, step.as); break;
+            case TidyStep::Deed::bind: co_await bind_comic(files, records, step.from, step.to, step.as.comic ? *step.as.comic : ComicBinding{}); break;
         }
     } catch (const tal::Trouble& why) {
         failed = why;
@@ -443,9 +455,9 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
 // noted in its ledger, through `records`), a copy goes (one cut short too), what was thrown into
 // the trash comes back, a folder made goes when it is empty, a folder cleared comes back, an entry
 // altered takes back what it had (an EPUB written anew also when neither it nor the file it was is
-// in its place); the step is then neither done nor begun. One passed over did nothing, and what
-// stands where it would have gone is not its own: nothing is taken back. A trouble is thrown, the
-// step left as it was.
+// in its place), and what a CBZ was made of comes back while the CBZ goes; the step is then neither
+// done nor begun. One passed over did nothing, and what stands where it would have gone is not its
+// own: nothing is taken back. A trouble is thrown, the step left as it was.
 tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, TidyStep& step) {
     if (step.skipped) {
         step.done = false;
@@ -455,6 +467,8 @@ tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, tal::Port<tal::f
     if (!step.done && !step.doing) co_return;
 
     const bool reached = co_await there(files, step.deed == TidyStep::Deed::tag ? step.from : step.to);
+
+    if (step.deed == TidyStep::Deed::bind) co_await unbind_comic(files, records, step.from, step.to, step.as.comic ? *step.as.comic : ComicBinding{});
 
     if (step.deed == TidyStep::Deed::clear && !step.doing && !reached) {
         co_await files->make(step.to);
@@ -475,9 +489,9 @@ tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, tal::Port<tal::f
     step.doing = false;
 }
 
-// Carries out the steps of `log` not done, in order (`found_done`, `carry_out_step`; a folder to clear,
-// `clear_step`). Once all are done, the log goes and the traces of the whole come back, for the
-// journal; a step that fails stops it, the log keeping why, and throws its trouble.
+// Carries out the steps of `log` not done, in order (`found_done`, `carry_out_step`; a folder to
+// clear, `clear_step`). Once all are done, the log goes and the traces of the whole come back, for
+// the journal; a step that fails stops it, the log keeping why, and throws its trouble.
 tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
     for (TidyStep& step : log->steps) {
         if (step.done) continue;

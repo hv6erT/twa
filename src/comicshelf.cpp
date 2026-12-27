@@ -18,6 +18,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "comicfiles.hpp"
 #include "said.hpp"
 
 // Comics on the disk: read out of files and folders, laid out in the folders of their series, and
@@ -50,77 +51,11 @@ std::string folder_begun(std::string_view name, const SeriesFolders& folders) {
     return made;
 }
 
-// How long the ComicInfo.xml of a comic may be.
-constexpr std::uint64_t most_told = std::uint64_t{4} << 20;
-
 // How large the first page of a comic may be to be its cover.
 constexpr std::uint64_t most_covering = std::uint64_t{32} << 20;
 
 // How much of a page is read for its size.
 constexpr std::size_t page_glance = std::size_t{64} << 10;
-
-// The format of an archive that begins with `head`, and the ending of a comic in it; none for what
-// is no archive a comic comes in. A tar has no mark at its beginning.
-std::optional<std::pair<tal::archive::Format, std::string>> format_in(const tal::Bytes& head) {
-    const std::string text = tal::text::of(head);
-
-    if (text.starts_with("PK\x03\x04") || text.starts_with("PK\x05\x06")) return std::pair{tal::archive::Format::zip, std::string{"cbz"}};
-
-    if (text.starts_with("Rar!\x1a\x07")) return std::pair{tal::archive::Format::rar, std::string{"cbr"}};
-
-    if (text.starts_with("7z\xbc\xaf\x27\x1c")) return std::pair{tal::archive::Format::sevenzip, std::string{"cb7"}};
-
-    if (text.size() > 262 && text.compare(257, 5, "ustar") == 0) return std::pair{tal::archive::Format::tar, std::string{"cbt"}};
-
-    return std::nullopt;
-}
-
-// A comic open: the format of its archive, its file and its table.
-struct Unbound {
-    std::string ending{};
-    tal::fs::File file{};
-    std::shared_ptr<const tal::archive::Listed> listed{};
-};
-
-// The archive at `where` opened as a comic; none for what is no archive or one nobody here reads.
-// Throws the `Trouble` of a damaged one.
-tal::Task<std::optional<Unbound>> unbound(tal::Port<tal::fs::Files> files, tal::Path where) {
-    const tal::Port<tal::archive::Archiving> archiving;
-    const tal::fs::File file = co_await files->open(where, tal::fs::Mode::read);
-    const tal::Bytes head = co_await file.read(0, 512);
-    const auto format = format_in(head);
-
-    if (!format || !archiving->reads(format->first)) co_return std::nullopt;
-
-    std::shared_ptr<const tal::archive::Listed> listed = co_await archiving->listed(file, where, format->first, std::nullopt);
-
-    co_return Unbound{format->second, file, std::move(listed)};
-}
-
-// The first bytes, `most` at least where there are as many, of the members `wanted` of `one`, by
-// their numbers in its table.
-tal::Task<std::map<std::size_t, tal::Bytes>> members_read(Unbound one, std::vector<std::size_t> wanted, std::size_t most) {
-    const tal::Port<tal::archive::Archiving> archiving;
-    const std::unique_ptr<tal::archive::Unpacking> unpacking = co_await archiving->unpacked(one.listed, one.file, std::move(wanted));
-    std::map<std::size_t, tal::Bytes> made;
-
-    while (const std::optional<std::size_t> which = co_await unpacking->next()) {
-        tal::Bytes& held = made[*which];
-
-        while (held.size() < most) {
-            const std::optional<tal::Bytes> some = co_await unpacking->more();
-
-            if (!some) break;
-
-            held.insert(held.end(), some->begin(), some->end());
-        }
-    }
-
-    co_return made;
-}
-
-// Whether `one` is a page of its comic.
-bool paged(const tal::archive::Member& one) { return one.type == tal::fs::Type::file && page(one.stored); }
 
 // The comic in the file `entry`, `folder` the name of the series its folder is of; none for a
 // plain archive that is no comic: the pictures in it are not most of its files. One that cannot be
@@ -132,6 +67,8 @@ tal::Task<std::optional<ComicFound>> comic_read(tal::Port<tal::fs::Files> files,
     made.entry = entry;
     made.ending = tal::text::lowered(entry.where.extension());
     made.comic = comic_named(entry.where.stem(), folder, now);
+
+    made.sealed = true;
 
     if (made.ending == "pdf") {
         try {
@@ -145,7 +82,7 @@ tal::Task<std::optional<ComicFound>> comic_read(tal::Port<tal::fs::Files> files,
     }
 
     try {
-        const std::optional<Unbound> opened = co_await unbound(files, entry.where);
+        const std::optional<Unbound> opened = co_await comic_opened(files, entry.where);
 
         if (!opened) co_return sure ? std::optional<ComicFound>{std::move(made)} : std::nullopt;
 
@@ -160,25 +97,27 @@ tal::Task<std::optional<ComicFound>> comic_read(tal::Port<tal::fs::Files> files,
             if (paged(one)) ++made.pages;
             else ++others;
 
-            if (tal::text::lowered(one.stored) == "comicinfo.xml" && one.size <= most_told) told = at;
+            if (describes(one)) told = at;
         }
 
         if (!sure && made.pages <= others) co_return std::nullopt;
 
         made.ending = opened->ending;
         made.broken = made.pages == 0;
+        made.sealed = !rewritable(*opened->listed);
 
         if (told) {
             std::vector<std::size_t> wanted;
 
             wanted.push_back(*told);
 
-            const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), static_cast<std::size_t>(most_told));
+            const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), most_told);
 
             if (const auto held = read.find(*told); held != read.end())
                 if (const std::optional<ComicTold> said_so = comic_told(tal::text::of(held->second), now)) {
                     made.comic = agreed(std::move(made.comic), *said_so, volume_marked(entry.where.stem()));
-                    made.manga = said_so->manga;
+                    made.manga = said_so->manga();
+                    made.told = *said_so;
                 }
         }
     } catch (const tal::Trouble& why) {
@@ -282,7 +221,7 @@ void place(std::vector<ShelvedVolume>& all, const std::vector<std::string>& fold
 
         const ComicPlace its = comic_placed(all[at].comic, folders[at]);
 
-        plain[at] = its.folder + "/" + its.stem + "." + tal::text::lowered(all[at].format);
+        plain[at] = its.folder + "/" + its.stem + "." + (all[at].cbz ? std::string{"cbz"} : tal::text::lowered(all[at].format));
 
         if (all[at].from == plain[at]) all[at].to = untaken(plain[at], taken);
     }
@@ -550,8 +489,10 @@ ComicsFound comics_decided(ComicsFound found, const tal::Path& root, const Decis
 // What the disk says of `entry` in the library of comics at `root`, `found` what was read of it,
 // each comic in the folder of its series (`comic_home`, `folders`); one named as a comic of a
 // series the library has ("Thorgal - Ponad Krainą Cieni") is of it, only which one is not said. A
-// folder of loose pictures is to be decided; anything else without a comic is unknown.
-tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, ComicsFound found, std::shared_ptr<SeriesFolders> folders, int now) {
+// folder of loose pictures goes as one CBZ, to be decided until the person names it; anything else
+// without a comic is unknown. An archive of another kind goes as a CBZ too where the library
+// turns them into those (`converting`).
+tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, ComicsFound found, std::shared_ptr<SeriesFolders> folders, bool converting, int now) {
     const std::string its = under(root, entry.where);
     const bool foldered = folder_like(entry);
     ShelvedComics comics;
@@ -560,21 +501,28 @@ tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Pa
     comics.scans = found.scans;
 
     if (found.all.empty()) {
-        Recognized made;
-
         if (found.scans == 0) co_return Recognized{Standing::unknown};
 
-        made.standing = Standing::deciding;
-        made.name.title = std::string{entry.where.name()};
-        made.now = its;
-        made.length = said::comics::pictures(found.scans, std::to_string(found.scans));
-        made.comics = std::move(comics);
+        ShelvedVolume volume;
 
-        co_return made;
+        volume.comic = comic_named(entry.where.name(), {}, now);
+        volume.from = its;
+        volume.format = "CBZ";
+        volume.pages = found.scans;
+        volume.guessed = true;
+        volume.scans = true;
+
+        const std::string folder = volume.comic.series.empty() ? std::string{} : co_await comic_home(files, root, volume.comic, folders, now);
+
+        homes.push_back(folder);
+        comics.all.push_back(std::move(volume));
+        place(comics.all, homes);
+
+        co_return comics_shelved(its, false, std::move(comics));
     }
 
     for (ComicFound& one : found.all) {
-        ShelvedVolume volume{std::move(one.comic), under(root, one.entry.where), {}, capitals(one.ending), one.pages, one.broken, one.guessed, one.manga};
+        ShelvedVolume volume{std::move(one.comic), under(root, one.entry.where), {}, capitals(one.ending), one.pages, one.broken, one.guessed, one.manga, one.sealed, false, converting && !one.sealed && !one.broken && one.ending != "cbz", one.entry.size, std::move(one.told)};
         Comic& comic = volume.comic;
 
         // "Thorgal 3 Trzech starców" is of the series the library has, and has a number then.
@@ -639,7 +587,8 @@ std::optional<Recognized> comics_retitled(Recognized known, const SeriesFolders&
 }
 
 // The comics `known`, each now the one of `as` in its place, laid out anew among `folders`: one of
-// which nothing said which of its series it is stays so while it has no number.
+// which nothing said which of its series it is stays so while it has no number, and a folder of
+// scans until the person names it.
 Recognized comics_renamed(Recognized known, std::vector<Comic> as, const SeriesFolders& folders) {
     ShelvedComics comics = std::move(*known.comics);
     const bool foldered = known.now != comics.all.front().from;
@@ -648,7 +597,7 @@ Recognized comics_renamed(Recognized known, std::vector<Comic> as, const SeriesF
     for (std::size_t at = 0; at < comics.all.size(); ++at) {
         ShelvedVolume& one = comics.all[at];
 
-        one.guessed = one.guessed && as[at].form == ComicForm::alone;
+        one.guessed = one.guessed && (one.scans || as[at].form == ComicForm::alone);
         one.comic = std::move(as[at]);
 
         const std::string folder = one.comic.series.empty() ? std::string{} : folder_among(one.comic, folders);
@@ -686,9 +635,15 @@ Recognized comics_doubled(Recognized known, int number) {
     return known;
 }
 
-// What `known` is headed by: "Thorgal, tom 3 – Trzech starców z krainy Aran", "Naruto · tomy 1–4".
+// Whether `known` is a folder of scans the person has not named yet: it goes nowhere until then.
+bool unnamed_scans(const Recognized& known) { return known.comics && known.albums == 0 && !known.comics->all.empty() && known.comics->all.front().scans && known.comics->all.front().guessed; }
+
+// What `known` is headed by: "Thorgal, tom 3 – Trzech starców z krainy Aran", "Naruto · tomy 1–4";
+// a folder of scans not named yet by its own name.
 std::string comics_titled(const Recognized& known) {
     if (!known.comics || known.comics->all.empty() || known.albums > 0) return known.name.title;
+
+    if (unnamed_scans(known)) return std::string{tal::Path{known.now}.name()};
 
     const std::vector<Comic> all = comics_of(known);
     const std::string numbers = numbers_said(all);
@@ -707,7 +662,7 @@ tal::Task<std::vector<ShelvedVolume>> volumes_there(tal::Port<tal::fs::Files> fi
 
             const std::string place = under(root, one.where);
 
-            made.push_back(ShelvedVolume{comic_named(one.where.stem(), folder, now), place, place, capitals(tal::text::lowered(one.where.extension())), 0, false, false, false});
+            made.push_back(ShelvedVolume{comic_named(one.where.stem(), folder, now), place, place, capitals(tal::text::lowered(one.where.extension())), 0, false, false, false, false, false, false, one.size, std::nullopt});
         }
     } catch (const tal::Trouble&) {
     }
@@ -715,24 +670,21 @@ tal::Task<std::vector<ShelvedVolume>> volumes_there(tal::Port<tal::fs::Files> fi
     co_return made;
 }
 
-// The pages of the comic `one` by their numbers in its table, in the order they are read.
-std::vector<std::size_t> pages_in_order(const tal::archive::Listed& one) {
-    const tal::text::Collation collation;
-    std::vector<std::size_t> made;
-
-    for (std::size_t at = 0; at < one.members.size(); ++at)
-        if (paged(one.members[at])) made.push_back(at);
-
-    std::sort(made.begin(), made.end(), [&](std::size_t first, std::size_t second) { return collation.compare(one.members[first].stored, one.members[second].stored) == std::strong_ordering::less; });
-
-    return made;
-}
-
-// The cover of the comic at `where`, its first page; empty for a PDF, and for what cannot be opened
-// or has none.
+// The cover of the comic at `where`, its first page, of a folder of scans too; empty for a PDF, and
+// for what cannot be opened or has none.
 tal::Task<tal::Bytes> comic_cover(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {
-        const std::optional<Unbound> opened = co_await unbound(files, where);
+        if (!comic(where.name())) {
+            const std::vector<tal::fs::Entry> scans = co_await scans_in(files, where);
+
+            if (scans.empty() || scans.front().size > most_covering) co_return tal::Bytes{};
+
+            const std::optional<tal::Bytes> read = co_await files->read(scans.front().where);
+
+            co_return read.value_or(tal::Bytes{});
+        }
+
+        const std::optional<Unbound> opened = co_await comic_opened(files, where);
 
         if (!opened) co_return tal::Bytes{};
 
@@ -757,18 +709,18 @@ tal::Task<tal::Bytes> comic_cover(tal::Port<tal::fs::Files> files, tal::Path whe
 // read.
 tal::Task<std::optional<ComicTold>> comic_info(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
     try {
-        const std::optional<Unbound> opened = co_await unbound(files, where);
+        const std::optional<Unbound> opened = co_await comic_opened(files, where);
 
         if (!opened) co_return std::nullopt;
 
         std::vector<std::size_t> wanted;
 
         for (std::size_t at = 0; at < opened->listed->members.size(); ++at)
-            if (tal::text::lowered(opened->listed->members[at].stored) == "comicinfo.xml" && opened->listed->members[at].size <= most_told) wanted.push_back(at);
+            if (describes(opened->listed->members[at])) wanted.push_back(at);
 
         if (wanted.empty()) co_return std::nullopt;
 
-        const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), static_cast<std::size_t>(most_told));
+        const std::map<std::size_t, tal::Bytes> read = co_await members_read(*opened, std::move(wanted), most_told);
 
         if (!read.empty()) co_return comic_told(tal::text::of(read.begin()->second), now);
     } catch (const tal::Trouble&) {
@@ -777,9 +729,9 @@ tal::Task<std::optional<ComicTold>> comic_info(tal::Port<tal::fs::Files> files, 
     co_return std::nullopt;
 }
 
-// How many pages the comic at `where` has and how large they are: the middle one in width of the
-// first, the one half way and the last. Nothing for a PDF but its pages, nor for what cannot be
-// opened.
+// How many pages the comic at `where`, a file or a folder of scans, has and how large they are: the
+// middle one in width of the first, the one half way and the last. Nothing for a PDF but its pages,
+// nor for what cannot be opened.
 tal::Task<ComicPages> comic_pages(tal::Port<tal::fs::Files> files, tal::Path where) {
     ComicPages made;
 
@@ -792,7 +744,26 @@ tal::Task<ComicPages> comic_pages(tal::Port<tal::fs::Files> files, tal::Path whe
             co_return made;
         }
 
-        const std::optional<Unbound> opened = co_await unbound(files, where);
+        if (!comic(where.name())) {
+            const std::vector<tal::fs::Entry> scans = co_await scans_in(files, where);
+            const tal::fs::Range glance{0, page_glance};
+
+            made.count = scans.size();
+
+            if (scans.empty()) co_return made;
+
+            const std::optional<tal::Bytes> read = co_await files->read(scans[scans.size() / 2].where, glance);
+            const std::optional<tal::media::Size> size = read ? tal::media::size_of(*read) : std::nullopt;
+
+            if (size) {
+                made.wide = static_cast<int>(size->width);
+                made.high = static_cast<int>(size->height);
+            }
+
+            co_return made;
+        }
+
+        const std::optional<Unbound> opened = co_await comic_opened(files, where);
 
         if (!opened) co_return made;
 
@@ -826,7 +797,7 @@ tal::Task<ComicPages> comic_pages(tal::Port<tal::fs::Files> files, tal::Path whe
 // shows them: a file read whole (what its ComicInfo.xml says, its pages), a folder by the names in
 // it, so that a long series costs one listing; none for what is no comic and for a folder that
 // holds none itself.
-tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, int now) {
+tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, bool converting, int now) {
     if (!entry.where.within(root) || entry.where.same(root)) co_return std::nullopt;
 
     ComicThere made;
@@ -866,7 +837,7 @@ tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files
     SeriesFolders there = co_await series_folders(files, root, now);
 
     made.first = entry.where;
-    made.known = co_await comics_recognized(files, root, entry, std::move(found), std::make_shared<SeriesFolders>(std::move(there)), now);
+    made.known = co_await comics_recognized(files, root, entry, std::move(found), std::make_shared<SeriesFolders>(std::move(there)), converting, now);
     made.told = co_await comic_info(files, entry.where, now);
     made.pages = co_await comic_pages(files, entry.where);
 
@@ -919,6 +890,58 @@ std::string numbers_said(const std::vector<Comic>& all) {
     for (const std::string& one : parts) made += (made.empty() ? "" : ", ") + one;
 
     return made;
+}
+
+// The name of the field `field` of a comic.
+std::string comic_field_said(ComicField field) {
+    switch (field) {
+        case ComicField::title: return said::comics::title_field();
+        case ComicField::series: return said::comics::series_field();
+        case ComicField::number: return said::comics::number_field();
+        case ComicField::volume: return said::comics::volume_field();
+        case ComicField::format: return said::comics::format_field();
+        case ComicField::year: return said::comics::year_field();
+        case ComicField::writer: return said::comics::writer_row();
+        case ComicField::artist: return said::comics::artist_row();
+        case ComicField::translator: return said::comics::translator_row();
+        case ComicField::publisher: return said::comics::publisher_row();
+        case ComicField::language: return said::comics::language_row();
+        case ComicField::reading: return said::comics::reading_field();
+    }
+
+    return {};
+}
+
+// `value` of the field `field` as it is shown: the direction a manga is read in by words, the rest
+// as it is.
+std::string field_value_said(ComicField field, const std::string& value) {
+    if (field != ComicField::reading) return value;
+
+    if (value == "YesAndRightToLeft") return said::comics::right_to_left();
+
+    return value == "No" || value == "Yes" ? said::comics::left_to_right() : value;
+}
+
+// What the files `all` are to say otherwise, each field once in its order: what they say and are to
+// say where that is one thing, else that it differs from file to file.
+std::vector<ComicChange> changes_together(const std::map<std::string, std::vector<ComicChange>>& all) {
+    std::map<ComicField, ComicChange> made;
+    std::vector<ComicChange> listed;
+
+    for (const auto& [place, changes] : all)
+        for (const ComicChange& one : changes) {
+            const auto [held, fresh] = made.emplace(one.field, one);
+
+            if (fresh) continue;
+
+            if (held->second.was != one.was) held->second.was = said::comics::varied();
+
+            if (held->second.as != one.as) held->second.as = said::comics::varied();
+        }
+
+    for (auto& [field, one] : made) listed.push_back(std::move(one));
+
+    return listed;
 }
 
 // What a series misses by its `gaps`: "brak 1, 4, 7–9"; empty when it misses nothing.

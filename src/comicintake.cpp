@@ -66,17 +66,21 @@ tal::Task<void> Intake::gather_comics() {
     std::map<std::string, std::vector<Coming>> series;
     std::vector<std::vector<Coming>> parcels;
     std::vector<std::size_t> shares(many, 0);
+    // What the items are to say, given to them all at once: the disk is read in between, and the
+    // pane is not to show an item half made.
+    std::map<std::size_t, Recognized> told;
+    std::set<std::size_t> emptied;
 
     for (std::size_t at = 0; at < many; ++at) {
-        Item& one = items_[at];
+        const Item& one = items_[at];
 
         if (one.kept != Kept::none || !recognizable_in(one.entry, library_.holding)) continue;
 
-        one.found = *recognition_->of(one.name);
+        Recognized& found = told[at] = *recognition_->of(one.name);
 
-        if (!one.found.comics) continue;
+        if (!found.comics) continue;
 
-        for (ShelvedVolume& volume : one.found.comics->all) {
+        for (ShelvedVolume& volume : found.comics->all) {
             // Which of its series a comic is of which only the title is known, nothing says yet.
             if (volume.comic.form == ComicForm::alone && !volume.comic.title.empty() && words_key(volume.comic.title) != words_key(volume.comic.series)) volume.guessed = true;
 
@@ -132,14 +136,16 @@ tal::Task<void> Intake::gather_comics() {
         const std::size_t first = *origins.begin();
 
         if (origins.size() == 1 && shares[first] == 1) {
-            Item& whole = items_[first];
+            Recognized& whole = told.at(first);
 
-            comics = std::move(*whole.found.comics);
+            comics = std::move(*whole.comics);
             comics.all.clear();
 
             for (Coming& one : parcel) comics.all.push_back(std::move(one.volume));
 
-            whole.found = comics_shelved(whole.found.now, folder_like(whole.entry), std::move(comics));
+            const bool scans = !comics.all.empty() && comics.all.front().scans;
+
+            whole = comics_shelved(whole.now, !scans && folder_like(items_[first].entry), std::move(comics));
 
             continue;
         }
@@ -155,16 +161,17 @@ tal::Task<void> Intake::gather_comics() {
         made.entry = items_[first].entry;
 
         for (const std::size_t origin : origins) {
-            Item& held = items_[origin];
+            const tal::fs::Entry& entry = items_[origin].entry;
+            Recognized& held = told.at(origin);
 
-            held.container = true;
+            emptied.insert(origin);
 
-            if (folder_like(held.entry)) made.leaving.push_back(held.entry.where);
+            if (folder_like(entry)) made.leaving.push_back(entry.where);
 
-            if (!settled || !held.found.comics) continue;
+            if (!settled || !held.comics) continue;
 
             // What lies beside them goes once, with the first of them that goes into its folder.
-            std::vector<std::pair<std::string, std::string>>& rest = held.found.comics->rest;
+            std::vector<std::pair<std::string, std::string>>& rest = held.comics->rest;
 
             for (auto& [here, to] : rest)
                 if (to.starts_with(home + "/")) comics.rest.emplace_back(std::move(here), std::move(to));
@@ -195,9 +202,13 @@ tal::Task<void> Intake::gather_comics() {
 
         made.name = std::string{made.entry.where.name()};
         made.foldered = folder_like(made.entry);
-        made.found = comics_shelved(several ? items_[first].found.now : from, several, std::move(comics));
+        made.found = comics_shelved(several ? told.at(first).now : from, several, std::move(comics));
         parted.push_back(std::move(made));
     }
+
+    for (auto& [at, found] : told) items_[at].found = std::move(found);
+
+    for (const std::size_t at : emptied) items_[at].container = true;
 
     for (Item& one : parted) items_.push_back(std::move(one));
 
@@ -227,7 +238,69 @@ bool Intake::asks_comic(const Item& one) const {
 
     if (all.empty() || all.front().comic.series.empty() || std::any_of(all.begin(), all.end(), [](const ShelvedVolume& volume) { return volume.broken; })) return false;
 
-    return !reviewing_ || one.undecided || one.known.standing == Standing::moving;
+    // Files that say nothing of themselves are to be told who made them.
+    const bool bare = library_.retag && std::any_of(all.begin(), all.end(), [](const ShelvedVolume& volume) { return !volume.told && !volume.sealed; });
+
+    return !reviewing_ || one.undecided || one.known.standing == Standing::moving || bare;
+}
+
+// Notes what the files of the comics `item` are to say of them otherwise, where the library writes
+// that (`Library::retag`): of each that is a CBZ or goes as one, by what it is named and by the
+// series it is of at the sources, chosen or certain (`comic_described`). And how many of them say
+// nothing (`ComicDescribing::bare`), and how many are archives nothing can be written into.
+void Intake::describe(std::size_t item) {
+    Item& one = items_[item];
+
+    one.describing = ComicDescribing{};
+
+    if (one.kept != Kept::none || !one.known.comics || one.known.albums > 0) return;
+
+    std::vector<const ComicEdition*> known;
+    const bool chosen = one.comic && one.comic->edition && one.comic->chosen;
+
+    if (one.comic && one.comic->done && !one.comic->heard.editions.empty()) {
+        std::optional<std::size_t> its = one.comic->edition;
+
+        if (!its && one.comic->judged.verdict == Verdict::certain && !one.manual) its = one.comic->judged.best;
+
+        if (its) known = same_series(one.comic->heard.editions, one.comic->judged, *its);
+    }
+
+    for (const ShelvedVolume& volume : one.known.comics->all) {
+        const bool pdf = volume.format == "PDF";
+
+        if (!volume.told && !volume.scans && !volume.broken && !pdf) ++one.describing.bare;
+
+        if (!library_.retag || volume.guessed || volume.broken || pdf || volume.comic.series.empty()) continue;
+
+        if (volume.sealed || (volume.format != "CBZ" && !volume.cbz)) {
+            ++one.describing.sealed;
+
+            continue;
+        }
+
+        const ComicTold told = volume.told.value_or(ComicTold{});
+        std::vector<ComicChange> changes = comic_changes(told, comic_described(volume.comic, told, library_.server, known, chosen));
+
+        if (!changes.empty()) one.describing.says.emplace(volume.from, std::move(changes));
+    }
+}
+
+// How many bytes come into the trash of the library as comics chosen are written anew, what they
+// were kept there; none in a copy, where that stays where it was.
+std::uint64_t Intake::kept_bytes() const {
+    std::uint64_t made = 0;
+
+    if (kind_ != Operation::Kind::move && !reviewing_) return made;
+
+    for (const Item& one : items_) {
+        if (!one.chosen || one.kept != Kept::none || !one.known.comics) continue;
+
+        for (const ShelvedVolume& volume : one.known.comics->all)
+            if (volume.cbz || one.describing.says.contains(volume.from)) made += volume.size;
+    }
+
+    return made;
 }
 
 // The comics of the item `item` put among those to be asked of (`inquire_comics`), when they are
@@ -282,7 +355,12 @@ tal::Task<void> Intake::inquire_comics() {
 
         const bool there = items_[item].comic.has_value();
 
-        if (there) take_series(item, std::move(made));
+        if (there) {
+            take_series(item, std::move(made));
+            describe(item);
+
+            if (reviewing_ && !running_) note_flaws(item);
+        }
 
         --inquiring_;
 
@@ -373,6 +451,14 @@ bool Intake::apply_series(std::size_t item, std::size_t edition, bool chosen) {
     Recognized made = comics_renamed(one.found, std::move(as), folders);
 
     one.comic->edition = edition;
+    one.comic->chosen = chosen;
+
+    // A folder of scans the person named by a series is named, unless which volume of it is not
+    // said.
+    if (chosen)
+        for (ShelvedVolume& volume : made.comics->all) volume.guessed = volume.guessed && !(volume.scans && (volume.comic.form != ComicForm::alone || all[edition].volumes.size() < 2));
+
+    if (chosen && std::none_of(made.comics->all.begin(), made.comics->all.end(), [](const ShelvedVolume& volume) { return volume.guessed || volume.broken; }) && made.standing == Standing::deciding) made.standing = Standing::moving;
 
     if (made == one.known && !chosen) return true;
 

@@ -36,6 +36,7 @@ class DetailSection;
 class AlbumSeeking;
 class AlbumSeekSection;
 class ReleasesSection;
+struct ChangeSaid;
 class BookSeeking;
 class BookSeekSection;
 class ComicSeeking;
@@ -335,6 +336,10 @@ private:
     void show_adds(const Intake::Item& one);
 
     void show_tags(const Intake::Item& one);
+
+    void show_describing(const Intake::Item& one);
+
+    void list_changes(const std::vector<ChangeSaid>& rows);
 
     void show_picture(const Intake::Item& one);
 

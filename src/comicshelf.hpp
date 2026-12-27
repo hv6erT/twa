@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -30,6 +31,8 @@ struct ComicFound {
     bool guessed = false;
     bool decided = false;
     bool manga = false;
+    bool sealed = false;
+    std::optional<ComicTold> told{};
 };
 
 struct ComicsFound {
@@ -61,7 +64,7 @@ struct ComicThere {
 
 [[nodiscard]] ComicsFound comics_decided(ComicsFound found, const tal::Path& root, const Decisions& decisions, int now);
 
-[[nodiscard]] tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, ComicsFound found, std::shared_ptr<SeriesFolders> folders, int now);
+[[nodiscard]] tal::Task<Recognized> comics_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, ComicsFound found, std::shared_ptr<SeriesFolders> folders, bool converting, int now);
 
 [[nodiscard]] std::string folder_among(const Comic& one, const SeriesFolders& folders);
 
@@ -81,6 +84,8 @@ struct ComicThere {
 
 [[nodiscard]] std::string comic_decision_key(const std::string& place);
 
+[[nodiscard]] bool unnamed_scans(const Recognized& known);
+
 [[nodiscard]] std::string comics_titled(const Recognized& known);
 
 [[nodiscard]] tal::Task<std::vector<ShelvedVolume>> volumes_there(tal::Port<tal::fs::Files> files, tal::Path root, std::string folder, int now);
@@ -91,9 +96,15 @@ struct ComicThere {
 
 [[nodiscard]] tal::Task<ComicPages> comic_pages(tal::Port<tal::fs::Files> files, tal::Path where);
 
-[[nodiscard]] tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, int now);
+[[nodiscard]] tal::Task<std::optional<ComicThere>> comic_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, bool converting, int now);
 
 [[nodiscard]] std::string numbers_said(const std::vector<Comic>& all);
+
+[[nodiscard]] std::string comic_field_said(ComicField field);
+
+[[nodiscard]] std::string field_value_said(ComicField field, const std::string& value);
+
+[[nodiscard]] std::vector<ComicChange> changes_together(const std::map<std::string, std::vector<ComicChange>>& all);
 
 [[nodiscard]] std::string gaps_said(const ComicGaps& gaps);
 

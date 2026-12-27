@@ -572,7 +572,9 @@ i CBT. Kavita i Komga dostają ten sam układ: folder na serię, a pliki wprost 
 Serię, numer, tytuł i rok twa bierze z `ComicInfo.xml` w pliku, potem z nazwy pliku i z nazwy folderu.
 Liczba bez znaku to tom, `#` to zeszyt, a `SP` to dodatek. Tytuł z cyfrą nie trafia do nazwy, bo serwer
 wziąłby ją za numer. ZIP, RAR i 7z z samymi obrazami też są komiksami i dostają końcówkę CBZ, CBR albo
-CB7. Folder samych obrazów trzeba najpierw spakować do CBZ.
+CB7. Folder skanów (samych obrazów) czeka w „Do rozstrzygnięcia”, aż Alt+R nada mu nazwę, a potem
+wchodzi jako jeden plik CBZ ze stronami według numerów (2 przed 10). Inne pliki z tego folderu
+zostają na miejscu.
 
 Kolumna „Nr” pokazuje numer, a „Zawartość” liczbę tomów i to, czego brakuje („3 tomy · brak 1, 4”);
 taka seria ma znak „!”. W folderze serii brakujące tomy mają własne wiersze, gdy pliki stoją według
@@ -599,10 +601,34 @@ Alt+I na komiksie otwiera jego kartę: okładkę, czyli pierwszą stronę, stron
 mówi `ComicInfo.xml`, a po strzałce to, co wie źródło. Na folderze serii karta pokazuje autorów,
 brakujące tomy z tytułami i do którego tomu źródło zna serię.
 
-Przegląd (Alt+U) zgłasza złe miejsce albo nazwę, luki i powtórzenia w numeracji, uszkodzone archiwa
-i śmieci. O źródła pyta tylko przy seriach do rozstrzygnięcia albo przeniesienia, a plikom na swoim
-miejscu nie dopisuje tytułów. W ustawieniach Kavity i Komgi warto wykluczyć folder `.twa`, żeby
-serwer nie czytał kosza biblioteki.
+Przegląd (Alt+U) zgłasza złe miejsce albo nazwę, luki i powtórzenia w numeracji, uszkodzone archiwa,
+śmieci i pliki bez opisu. O źródła pyta tylko przy seriach do rozstrzygnięcia, przeniesienia albo
+opisania, a plikom na swoim miejscu nie zmienia nazw. W ustawieniach Kavity i Komgi warto wykluczyć
+folder `.twa`, żeby serwer nie czytał kosza biblioteki.
+
+### Opis w pliku i zamiana na CBZ
+
+Kavita i Komga biorą tytuł, serię i numer z `ComicInfo.xml` wewnątrz archiwum. Twa pisze tam,
+gdy włączy się to w opcjach biblioteki; oba przełączniki są na początku wyłączone:
+
+- „Zapisuj ComicInfo.xml w CBZ” zapisuje serię, numer i tytuł według nazwy w bibliotece, a ze źródeł
+  scenariusz i rysunek. Wydawca, tłumacz, rok i język pochodzą tylko z jednego wydania: wybranego
+  przez ciebie albo takiego, którego tytuł zgadza się z tytułem w pliku. Dane ze źródeł trafiają
+  tylko w puste pola, pozostałe pola zostają bez zmian, a danych Comic Vine twa nie zapisuje wcale.
+- „Zamieniaj CBR, CB7 i CBT na CBZ” przepisuje te same strony, bajt w bajt i w tej samej kolejności,
+  do CBZ. Opis da się zapisać tylko w CBZ.
+
+Dzieje się to przy wrzucaniu i w przeglądzie, a panel pokazuje, co plik mówi teraz i co będzie
+mówił. Numer tomu trafia do pola `Volume` dla Kavity, a do `Number` dla Komgi, bo tak je czytają.
+PDF, archiwa z hasłem i uszkodzone zostają bez zmian.
+
+Dotychczasowy plik idzie do kosza biblioteki, a okno mówi wcześniej, ile miejsca to zajmie. Przy
+kopiowaniu zostaje po prostu tam, skąd go skopiowano. Ctrl+Z przywraca plik bajt w bajt. Przerwana
+operacja nie zostawia pliku w połowie i można ją dokończyć albo cofnąć.
+
+W karcie (Alt+I) Enter na polu z ołówkiem zmienia je, a Ctrl+S zapisuje opis, także przy wyłączonym
+przełączniku. Przed zamianą CBR, CB7 albo CBT na CBZ twa pyta, a na folderze serii pyta przed
+zapisaniem wszystkich tomów. Karta zmienia sam opis; nazwę pliku poprawia przegląd.
 
 ## Opcje
 

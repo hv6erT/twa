@@ -30,7 +30,7 @@ namespace {
 constexpr std::array<std::string_view, 16> act_names{"copy",    "move",    "trash",   "erase", "rename", "make",   "alter", "place",
                                                      "rewrite", "shelve", "restore", "archive", "pack", "create", "link", "sync"};
 
-constexpr std::array<std::string_view, 10> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored", "created", "linked", "shortcut"};
+constexpr std::array<std::string_view, 11> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored", "created", "linked", "shortcut", "bound"};
 
 // The fields of a photo as the file keeps them: those set by their names (the keywords as a list),
 // those cleared as a list of names.
@@ -334,10 +334,34 @@ BookPackage package_read(const tal::json::Value& one) {
     return BookPackage{text("title"), text("author"), text("series"), text("volume"), tal::Path::restored(text("kept"))};
 }
 
+// How a CBZ was made, as the file keeps it: what its ComicInfo.xml came to say, and where the comic
+// it was made from is kept in the trash.
+tal::json::Value written_binding(const ComicBinding& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    made.put("says", changes_saved(one.says));
+    made.put("kept", std::string{one.kept.stored()});
+    made.put("fresh", std::string{one.fresh.stored()});
+
+    return made;
+}
+
+// How a CBZ was made read from its form in the file.
+ComicBinding binding_read(const tal::json::Value& one) {
+    const auto text = [&one](std::string_view name) {
+        const tal::json::Value* found = one.find(name);
+
+        return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
+    };
+    const tal::json::Value* says = one.find("says");
+
+    return ComicBinding{says != nullptr ? changes_kept(*says) : std::vector<ComicChange>{}, tal::Path::restored(text("kept")), tal::Path::restored(text("fresh"))};
+}
+
 // Properties as the file keeps them: the attributes, the day of change in nanoseconds (so that an
 // undo gives it back whole), the rights, the fields of a photo, the tags of sound, the revision of
 // Matroska headers, the content of a small file (null for one that was not there) and what the
-// package of an EPUB says, each only when it is held.
+// package of an EPUB says, and how a CBZ was made, each only when it is held.
 tal::json::Value written_alteration(const Alteration& one) {
     tal::json::Value made = tal::json::Value::object();
 
@@ -366,6 +390,8 @@ tal::json::Value written_alteration(const Alteration& one) {
     if (one.content) made.put("content", *one.content ? tal::json::Value{**one.content} : tal::json::Value{});
 
     if (one.package) made.put("package", written_package(*one.package));
+
+    if (one.comic) made.put("comic", written_binding(*one.comic));
 
     return made;
 }
@@ -404,6 +430,8 @@ Alteration alteration_of(const tal::json::Value* one) {
     else if (content != nullptr && content->kind() == tal::json::Kind::null) made.content = std::optional<std::string>{};
 
     if (const tal::json::Value* package = one->find("package"); package != nullptr && package->kind() == tal::json::Kind::object) made.package = package_read(*package);
+
+    if (const tal::json::Value* comic = one->find("comic"); comic != nullptr && comic->kind() == tal::json::Kind::object) made.comic = binding_read(*comic);
 
     return made;
 }
@@ -548,9 +576,9 @@ Journal::Journal(std::size_t most) : most_(most) {}
 // Stops saving.
 Journal::~Journal() = default;
 
-// Hears `queue`: every operation that ends having done something becomes a record (`add_record`), and an
-// undo or a redo the journal started settles its record (`settle`). It also undoes and redoes
-// through it.
+// Hears `queue`: every operation that ends having done something becomes a record (`add_record`),
+// and an undo or a redo the journal started settles its record (`settle`). It also undoes and
+// redoes through it.
 void Journal::follow(std::shared_ptr<Operations> queue) {
     queue_ = std::move(queue);
     seen_.clear();
@@ -671,7 +699,7 @@ namespace {
         kept.put("to", std::string{step.trace.to.stored()});
         kept.put("kept", std::string{step.trace.kept.stored()});
 
-        if (step.trace.deed == Operation::Deed::altered) {
+        if (step.trace.deed == Operation::Deed::altered || step.trace.deed == Operation::Deed::bound) {
             kept.put("before", written_alteration(step.trace.before));
             kept.put("after", written_alteration(step.trace.after));
         }
@@ -1034,8 +1062,8 @@ std::string described(const Journal::Record& one) {
             return trace == nullptr ? std::string{} : said::journal::make(trace->to.text());
         }
         case Journal::Act::alter: {
-            const Operation::Trace* trace = first({Operation::Deed::altered});
-            const std::size_t many = counted({Operation::Deed::altered});
+            const Operation::Trace* trace = first({Operation::Deed::altered, Operation::Deed::bound});
+            const std::size_t many = counted({Operation::Deed::altered, Operation::Deed::bound});
 
             if (trace == nullptr) return {};
 

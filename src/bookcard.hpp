@@ -22,26 +22,17 @@
 #include "booktags.hpp"
 #include "chips.hpp"
 #include "editions.hpp"
-#include "following.hpp"
 #include "inquiry.hpp"
 #include "itemforms.hpp"
 #include "library.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
+#include "taggedcard.hpp"
 #include "view.hpp"
 
 namespace twa {
 
-class BookCard;
-
-struct TaggingAsked : tal::Event {
-    TaggingAsked(BookCard& from, std::vector<Operation::Trace> given) : card(from), steps(std::move(given)) {}
-
-    BookCard& card;
-    std::vector<Operation::Trace> steps;
-};
-
-class BookCard : public Following {
+class BookCard : public TaggedCard {
 public:
     enum class Stage { none, reading, ready };
 
@@ -83,7 +74,9 @@ public:
 
     [[nodiscard]] std::uint64_t pictured() const { return pictured_; }
 
-    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const override { return files_; }
+
+    [[nodiscard]] std::string tagged_name() const override { return known_.name.title; }
 
     [[nodiscard]] const BookChanges& changes() const { return changes_; }
 
@@ -93,11 +86,11 @@ public:
 
     void write();
 
-    void take_tagged(std::string why);
+    void take_tagged(std::string why) override;
 
-    void relook();
+    void relook() override;
 
-    [[nodiscard]] bool showing(const tal::Path& file) const;
+    [[nodiscard]] bool showing(const tal::Path& file) const override;
 
     void consult(std::vector<std::shared_ptr<Source>> sources);
 

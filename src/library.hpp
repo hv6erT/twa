@@ -47,6 +47,7 @@ struct Library {
     bool certain = false;
     int trash_days = 30;
     bool retag = false;
+    bool convert = false;
     int choosing = 0;
     MemoryLayout layout = MemoryLayout::days;
     bool dated_names = true;

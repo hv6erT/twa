@@ -302,7 +302,7 @@ TRIAL("Comics: recognized") {
     SAME(known.at("program.zip").standing, Standing::unknown);
     SAME(known.at("program").standing, Standing::unknown);
     SAME(known.at("skan_017").standing, Standing::deciding);
-    OUGHT(known.at("skan_017").target.empty());
+    OUGHT(!known.at("skan_017").target.empty());
     SAME(known.at("Popsuty 01.cbz").standing, Standing::deciding);
     OUGHT(known.at("Popsuty 01.cbz").comics->all.front().broken && known.at("Pusty 01.cbz").comics->all.front().broken);
     SAME(known.at("Bez archiwum 01.cbr").standing, Standing::moving);
@@ -421,6 +421,44 @@ TRIAL("Comics: a volume that is there") {
     SAME(carried(std::nullopt, 100, Settling::discard), std::string{"Thorgal/Thorgal v01 - Zdradzona.cbr\nThorgal/Thorgal v02.cbz\n|"});
 }
 
+// Comics are gathered with the disk read in between: until they are told, no item says it holds
+// some while it is not known what of them comes in.
+TRIAL("Comics: gathered at once") {
+    Desk desk;
+    const twa::Library shelf = found(desk);
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    write_comic(desk, "/K/Thorgal/Thorgal v01.cbz", 2);
+    write_comic(desk, "/P/thorgal/Thorgal 1.cbz", 2);
+    write_comic(desk, "/P/thorgal/Thorgal 2.cbz", 2);
+    write_comic(desk, "/P/Naruto 1.cbz", 2);
+
+    const std::vector<tal::fs::Entry> entries = tal::wait(desk.loop, desk.memory->list(Path{"/P"}));
+    const auto recognition = std::make_shared<twa::Recognition>(files, Path{"/K"}, shelf);
+
+    recognition->start(Path{"/P"}, entries, true);
+    QUIETED(desk.loop);
+    desk.slow->hold();
+
+    const auto intake = std::make_shared<twa::Intake>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/K"}, shelf, twa::Operation::Kind::copy, Path{"/P"}, entries, twa::Options{}.vetting(), twa::Furnish{}, recognition);
+    std::size_t halves = 0;
+    std::size_t waited = 0;
+
+    for (int turns = 0; turns < 100; ++turns) {
+        QUIETED(desk.loop);
+        waited += intake->recognizing() ? 1U : 0U;
+        halves += static_cast<std::size_t>(std::count_if(intake->items().begin(), intake->items().end(), [](const twa::Intake::Item& one) { return one.found.comics && !one.container && !one.known.comics; }));
+        desk.slow->release();
+        desk.slow->hold();
+    }
+
+    desk.slow->release();
+    QUIETED(desk.loop);
+    OUGHT(waited > 0);
+    SAME(halves, std::size_t{0});
+    SAME(intake->items().size(), std::size_t{4});
+}
+
 // A comic whose name says nothing is named by hand, one of several keeps its number; copied, what
 // it came from stays; its file saying otherwise, the review keeps to the name given.
 TRIAL("Comics: named by hand") {
@@ -506,6 +544,7 @@ TRIAL("Comics: a library of them reviewed") {
     twa::Library shelf = found(desk);
     const tal::Port<tal::fs::Files> files{desk.memory};
 
+    shelf.reports.missing = false;
     write_comic(desk, "/K/Thorgal/Thorgal v02.cbz", 1);
     write_comic(desk, "/K/Thorgal/thorgal5.cbz", 1);
     write_comic(desk, "/K/Naruto/Naruto v01.cbz", 1);

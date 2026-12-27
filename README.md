@@ -33,7 +33,8 @@ A file manager for the terminal that keeps libraries of films and music in order
   recordings and the metadata in EPUB files corrected on demand.
 - **Libraries of comics.** Volumes, issues and manga in the layout Kavita and Komga read, named by
   `ComicInfo.xml` or by their files, with the volumes a series misses shown in its folder; titles
-  and numbers from the National Library of Poland, AniList (manga) and Comic Vine (with a key).
+  and numbers from the National Library of Poland, AniList (manga) and Comic Vine (with a key); on
+  demand the description written into the file and CBR, CB7 or CBT turned into CBZ.
 - **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
   seconds and, opened again, reads only what changed.
 - English and Polish, skins, keys of your own, the layout kept between runs.

@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "tal/archive.hpp"
+
 #include "desk.hpp"
 
 namespace twa::trial {
@@ -17,6 +19,8 @@ namespace twa::trial {
 
 [[nodiscard]] std::string info(const std::string& fields);
 
-void write_comic(Desk& desk, const std::string& where, std::size_t pages, const std::string& told = {}, int wide = 100);
+void write_comic(Desk& desk, const std::string& where, std::size_t pages, const std::string& told = {}, int wide = 100, tal::archive::Format format = tal::archive::Format::zip);
+
+[[nodiscard]] std::string members_of(Desk& desk, const std::string& where);
 
 }

@@ -126,6 +126,15 @@ struct ComicInquired {
     std::optional<std::size_t> edition{};
     std::optional<ComicEdition> wanted{};
     bool done = false;
+    bool chosen = false;
+};
+
+struct ComicDescribing {
+    std::map<std::string, std::vector<ComicChange>> says{};
+    std::size_t bare = 0;
+    std::size_t sealed = 0;
+
+    friend bool operator==(const ComicDescribing&, const ComicDescribing&) = default;
 };
 
 [[nodiscard]] bool recognizable_in(const tal::fs::Entry& one, Holding holding);
@@ -167,6 +176,7 @@ public:
         std::optional<AlbumInquired> album{};
         std::optional<BookInquired> book{};
         std::optional<ComicInquired> comic{};
+        ComicDescribing describing{};
         std::optional<std::chrono::seconds> whole{};
         std::string same_at{};
         Settling twinning = Settling::discard;
@@ -258,6 +268,9 @@ public:
 
     [[nodiscard]] BookChanges tags_changed(const Item& one) const;
 
+
+    [[nodiscard]] std::uint64_t kept_bytes() const;
+
     [[nodiscard]] std::size_t discarded() const;
 
     [[nodiscard]] std::size_t left() const;
@@ -332,6 +345,8 @@ private:
     void note_comic_decision(const Item& one);
 
     [[nodiscard]] bool asks_comic(const Item& one) const;
+
+    void describe(std::size_t item);
 
     void ask_comic(std::size_t item);
 

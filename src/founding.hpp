@@ -71,6 +71,7 @@ private:
         write_dates,
         certain,
         retag,
+        convert,
         report_misplaced,
         report_missing,
         report_narrow,

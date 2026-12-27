@@ -7,6 +7,10 @@
 #include <utility>
 #include <vector>
 
+#include "tal/json.hpp"
+
+#include "library.hpp"
+
 namespace twa {
 
 enum class ComicForm { alone, volume, issue, special };
@@ -30,13 +34,26 @@ struct ComicTold {
     std::string title{};
     std::string format{};
     std::optional<int> year{};
-    bool manga = false;
+    std::string reading{};
     std::string writer{};
     std::string artist{};
+    std::string translator{};
     std::string publisher{};
     std::string language{};
 
+    [[nodiscard]] bool manga() const { return reading == "Yes" || reading == "YesAndRightToLeft"; }
+
     friend bool operator==(const ComicTold&, const ComicTold&) = default;
+};
+
+enum class ComicField { title, series, number, volume, format, year, writer, artist, translator, publisher, language, reading };
+
+struct ComicChange {
+    ComicField field = ComicField::title;
+    std::string was{};
+    std::string as{};
+
+    friend bool operator==(const ComicChange&, const ComicChange&) = default;
 };
 
 struct ComicPlace {
@@ -73,6 +90,22 @@ inline constexpr std::array<std::string_view, 5> comic_endings{"cbz", "cbr", "cb
 [[nodiscard]] Comic series_named(std::string_view folder, int now);
 
 [[nodiscard]] std::optional<ComicTold> comic_told(std::string_view text, int now);
+
+[[nodiscard]] std::string comic_info_written(std::string_view text, const std::vector<ComicChange>& changes);
+
+[[nodiscard]] std::string told_in(const ComicTold& told, ComicField field);
+
+[[nodiscard]] std::vector<ComicChange> comic_changes(const ComicTold& told, const ComicTold& as);
+
+[[nodiscard]] ComicTold told_as(const Comic& one, ComicTold told, Server server);
+
+[[nodiscard]] tal::json::Value told_saved(const ComicTold& one);
+
+[[nodiscard]] ComicTold told_kept(const tal::json::Value& record);
+
+[[nodiscard]] tal::json::Value changes_saved(const std::vector<ComicChange>& all);
+
+[[nodiscard]] std::vector<ComicChange> changes_kept(const tal::json::Value& record);
 
 [[nodiscard]] bool volume_marked(std::string_view name);
 

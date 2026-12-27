@@ -251,6 +251,8 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 break;
             case Flaw::missing:
                 for (const std::string& name : one.lacking) made.push_back({lacking_said(name), false, true});
+
+                if (one.known.comics) made.push_back({one.known.comics->all.size() > 1 ? said::comics::bare_files(std::to_string(one.describing.bare)) : said::comics::bare_file(), false, true});
                 break;
             case Flaw::uneven:
                 if (one.known.comics) {
@@ -266,7 +268,12 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 if (one.whole) made.push_back({said::review::cut_short(one.known.length, clock_of(*one.whole)), false, true});
                 break;
             case Flaw::twice: made.push_back({said::review::same_book(one.same_at), false, true}); break;
-            case Flaw::tags: made.push_back({holding == Holding::audiobooks ? said::review::other_tags() : said::review::other_package(), false, true}); break;
+            case Flaw::tags:
+                // Files without a description are told by the chip of what they lack.
+                if (one.known.comics && std::find(one.flaws.begin(), one.flaws.end(), Flaw::missing) != one.flaws.end() && one.describing.says.size() <= one.describing.bare) break;
+
+                made.push_back({holding == Holding::audiobooks ? said::review::other_tags() : holding == Holding::comics ? said::comics::other_told() : said::review::other_package(), false, true});
+                break;
             case Flaw::twin:
                 for (std::string chip : twins_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
@@ -292,7 +299,6 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     if (intake.waiting(item)) made.push_back({std::string{frame} + " " + said::intake::waiting_chip(), false, false, {}, true});
     else if (bound == Bound::clash) made.push_back({said::intake::clash_chip(), false, true});
-    else if (one.known.comics && one.known.comics->all.empty()) made.push_back({said::comics::unbound(), false, true});
     else if (bound == Bound::deciding && !one.picked && !one.manual && one.known.target.empty()) made.push_back({said::intake::unknown_chip(), false, true});
     else if (bound == Bound::deciding) made.push_back({said::intake::uncertain_chip(), false, true});
 
@@ -414,10 +420,10 @@ std::string whence_of(const Intake& intake, const Intake::Item& one) {
 
 // Where the item `one` of `intake` (where it stands, `bound`) goes, for the line "do …": its target
 // under the library (of a whole series the folder of the series), "bez zmian" for one under review
-// that lies in its place, "pod własną nazwą" for one without a target, "—" for one that stays out
-// or is being recognized; "✎ " before what is named by hand.
+// that lies in its place, "pod własną nazwą" for one without a target, "—" for one that stays out,
+// is being recognized or is a folder of scans not named yet; "✎ " before what is named by hand.
 std::string whither_of(const Intake& intake, const Intake::Item& one, Bound bound) {
-    if (one.kept != Kept::none || one.found.standing == Standing::waiting) return "—";
+    if (one.kept != Kept::none || one.found.standing == Standing::waiting || unnamed_scans(one.known)) return "—";
 
     if (intake.reviewing() && bound != Bound::deciding && one.known.standing == Standing::placed) return said::review::unchanged();
 
@@ -451,6 +457,21 @@ std::vector<HeadFact> facts_of(const Intake::Item& one) {
             made.push_back({said::intake::narrator_row(), book.narrator.empty() ? said::intake::narrator_none() : book.narrator, book.narrator.empty()});
 
         return made;
+    }
+
+    if (one.known.comics && one.known.albums == 0) {
+        std::map<std::string, std::size_t> turned;
+        std::string formats;
+
+        for (const ShelvedVolume& volume : one.known.comics->all) {
+            if (volume.scans) made.push_back({said::comics::as_row(), said::comics::one_cbz(volume.pages, std::to_string(volume.pages)), false});
+
+            if (volume.cbz) ++turned[volume.format];
+        }
+
+        for (const auto& [format, many] : turned) formats += (formats.empty() ? "" : ", ") + std::to_string(many) + " × " + format;
+
+        if (!formats.empty()) made.push_back({said::comics::turning_row(), formats + " → CBZ", false});
     }
 
     if (!one.known.comics || one.known.comics->all.empty() || !one.comic || !one.comic->edition || *one.comic->edition >= one.comic->heard.editions.size()) return made;
@@ -629,9 +650,10 @@ void Section::keep_words(std::string text) { lines_.push_back(std::move(text)); 
 
 // The files of the item `item` of `intake`, each with its sign (✔ goes in, – stays or goes to the
 // trash, ✗ blocked) and where it goes, or why it does not; at most `most_files`, then how many
-// more. Of an album under review with a track in two formats, the one that goes into the trash
-// and why the one that stays stays, as its twins are settled, and the keys that settle them. Of an item of the other library's kind one line of where it belongs; under review the
-// folders in it that are not needed.
+// more. Of an album under review with a track in two formats, the one that goes into the trash and
+// why the one that stays stays, as its twins are settled, and the keys that settle them. Of an item
+// of the other library's kind one line of where it belongs; under review the folders in it that are
+// not needed.
 void FilesSection::show(const Intake& intake, std::size_t item) {
     const Intake::Item& one = intake.items()[item];
     const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
@@ -651,8 +673,8 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
         return;
     }
 
-    if (one.known.comics && one.known.comics->all.empty()) {
-        line(said::comics::unbound_hint(), "hint");
+    if (one.kept == Kept::none && unnamed_scans(one.known)) {
+        line(said::comics::name_first(), "hint");
 
         return;
     }
@@ -957,9 +979,9 @@ void PaneScroll::paint(tal::Canvas& onto) const {
 // The pane of the item under the cursor of the window of `intake`, in the class "item-pane": the
 // bar of its head (`PaneBar`), the view of its head and sections (`Viewport`), a scroll bar at the
 // right. It owns the answers to a clash (`settles`, the window binds their letters), and tells
-// `PaneScrolled` as the view moves. In the search Tab and Shift+Tab go between its parts and out
-// of them, Esc out of them (`PaneLeft`), PgUp and PgDn in its fields scroll the pane, the focus on one of them telling `PaneFocused`; a result
-// chosen tells the item named by it (`WorkChosen`).
+// `PaneScrolled` as the view moves. In the search Tab and Shift+Tab go between its parts and out of
+// them, Esc out of them (`PaneLeft`), PgUp and PgDn in its fields scroll the pane, the focus on one
+// of them telling `PaneFocused`; a result chosen tells the item named by it (`WorkChosen`).
 ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) {
     add_class("item-pane");
 
@@ -1408,7 +1430,7 @@ void ItemPane::seek_comic(const Intake::Item* one) {
     comic_asking_ = false;
 
     if (inquiry != nullptr && !inquiry->sources().empty()) {
-        std::unique_ptr<ComicSeeking>& held = comics_[one->known.comics->all.front().from];
+        std::unique_ptr<ComicSeeking>& held = comics_[one->found.comics->all.front().from];
         const bool done = one->comic && one->comic->done;
         const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || (done && held->heard() != one->comic->heard));
 
@@ -2187,10 +2209,10 @@ void ItemPane::show_collection(const Suggestion& one) {
 }
 
 // The suggestion `one` of a film worth adding in the pane: its title and year with its rating at
-// IMDb and its score, its genres and length; each creator of it the library likes, with their roles,
-// how many of their films it owns, their mean and affinity, and those films; its rating weighed
-// against the library and what its genres add; then how it was scored and IMDb's notice (in two
-// lines, as it is).
+// IMDb and its score, its genres and length; each creator of it the library likes, with their
+// roles, how many of their films it owns, their mean and affinity, and those films; its rating
+// weighed against the library and what its genres add; then how it was scored and IMDb's notice (in
+// two lines, as it is).
 void ItemPane::show_addition(const Suggestion& one) {
     constexpr std::size_t owned_shown = 3;
     const WorthAdding& adding = *one.adding;
@@ -2653,10 +2675,10 @@ void ItemPane::show_sound(const Suggestion& one) {
 // The suggestion `one` of an album whose FLAC was lossy once or whose hi-res is not in the pane, as
 // its spectra tell (`SpectrumJudged`): its name with chips (its format, where the spectrum is cut),
 // its place with how many tracks were heard; the mean spectrum of the tracks heard in 48 columns
-// from 0 to half the rate (the bands of each together) and a row 11 dB, the loudest band on top (█ the upper half of a row, ▄ the
-// lower), the kilohertz under it; the evidence (the cutoff and the encoder it is typical of, the
-// slope, the holes over 16 kHz, the tracks heard that tell it; or that it is resampled up, or its
-// bits); and the verdict with what replacing it would free.
+// from 0 to half the rate (the bands of each together) and a row 11 dB, the loudest band on top (█
+// the upper half of a row, ▄ the lower), the kilohertz under it; the evidence (the cutoff and the
+// encoder it is typical of, the slope, the holes over 16 kHz, the tracks heard that tell it; or
+// that it is resampled up, or its bits); and the verdict with what replacing it would free.
 void ItemPane::show_spectrum(const Suggestion& one) {
     constexpr int rows = 9;
     constexpr std::size_t spectrum_columns = 48;
@@ -2878,9 +2900,9 @@ void ItemPane::show_assessment(const Suggestion& one) {
     detail_ = sections_->lines();
 }
 
-// What is there already beside the item `one` that comes: of a film its picture, sound, subtitles, length and size side by side, the better
-// standing out, and what is proposed; of a series how many episodes are there and come. Then the
-// answers `offered`, the one chosen marked.
+// What is there already beside the item `one` that comes: of a film its picture, sound, subtitles,
+// length and size side by side, the better standing out, and what is proposed; of a series how many
+// episodes are there and come. Then the answers `offered`, the one chosen marked.
 void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& offered) {
     const Clash& clash = *one.clash;
 
@@ -2989,8 +3011,9 @@ void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& 
     sections_->keep_words(said::intake::now_settled(settling_said(clash.settling, clash.series)));
 }
 
-// The section of the description of another film beside the item `one` (`Intake::Item::redescribed`):
-// each field as it says it and as the source does, the first faint, those that differ standing out.
+// The section of the description of another film beside the item `one`
+// (`Intake::Item::redescribed`): each field as it says it and as the source does, the first faint,
+// those that differ standing out.
 void ItemPane::show_other_description(const Intake::Item& one) {
     if (one.redescribed.empty()) return;
 
@@ -3045,6 +3068,12 @@ void ItemPane::show_adds(const Intake::Item& one) {
 // (`Intake::tags_changed`): each field as they say it, the first faint, and as they will, with how
 // many files change; EPUB files that are protected are told, for they stay as they are.
 void ItemPane::show_tags(const Intake::Item& one) {
+    if (one.known.comics) {
+        show_describing(one);
+
+        return;
+    }
+
     const BookChanges changes = intake_->tags_changed(one);
 
     if (changes.files == 0 && changes.sealed == 0) return;
@@ -3053,13 +3082,37 @@ void ItemPane::show_tags(const Intake::Item& one) {
 
     adds_->start_section(changes.files > 0 ? name + " · " + said::books::files(changes.files, std::to_string(changes.files)) : name);
 
-    for (const ChangeSaid& row : changes_said(changes)) {
+    list_changes(changes_said(changes));
+
+    if (changes.sealed > 0) adds_->line(said::books::sealed(changes.sealed, std::to_string(changes.sealed)), "hint");
+}
+
+// The lines `rows` of what files are to say otherwise, the field faint, what it says and what it is
+// to say marked.
+void ItemPane::list_changes(const std::vector<ChangeSaid>& rows) {
+    for (const ChangeSaid& row : rows) {
         std::vector<tal::Mark> marks{tal::Mark{0, row.field_end, "why", {}}, tal::Mark{row.was, row.was_end, "bad", {}}, tal::Mark{row.as, row.text.size(), "add", {}}};
 
         adds_->line(row.text).marks = std::move(marks);
     }
+}
 
-    if (changes.sealed > 0) adds_->line(said::books::sealed(changes.sealed, std::to_string(changes.sealed)), "hint");
+// The section of what the files of the comics `one` are to say otherwise of them
+// (`Intake::Item::describing`), with how many change, and how many nothing can be written into.
+void ItemPane::show_describing(const Intake::Item& one) {
+    const std::size_t files = one.describing.says.size();
+    const std::size_t sealed = one.describing.sealed;
+
+    if (files == 0 && sealed == 0) return;
+
+    std::vector<FieldChange> rows;
+
+    for (const ComicChange& change : changes_together(one.describing.says)) rows.push_back(FieldChange{comic_field_said(change.field), field_value_said(change.field, change.was), field_value_said(change.field, change.as)});
+
+    adds_->start_section(said::comics::describing() + (files > 0 ? " · " + said::books::files(files, std::to_string(files)) : std::string{}));
+    list_changes(changes_laid(rows));
+
+    if (sealed > 0) adds_->line(said::comics::sealed(sealed, std::to_string(sealed)), "hint");
 }
 
 // The picture of the item `one` in its head: its own artwork (a picture of its files that goes in),
@@ -3130,7 +3183,10 @@ tal::Task<void> ItemPane::fetch_picture(std::string key, bool disk) {
     tal::Bytes picture;
 
     try {
-        if (disk && twa::comic(tal::Path{key}.name())) picture = co_await comic_cover(intake_->files(), tal::Path{key});
+        const std::string ending = tal::text::lowered(tal::Path{key}.extension());
+        const bool drawn = std::find(picture_endings.begin(), picture_endings.end(), ending) != picture_endings.end();
+
+        if (disk && !drawn) picture = co_await comic_cover(intake_->files(), tal::Path{key});
         else if (disk) picture = (co_await intake_->files()->read(tal::Path{key})).value_or(tal::Bytes{});
         else picture = co_await picture_from(tal::Port<Web>{}, key);
     } catch (const tal::Trouble&) {

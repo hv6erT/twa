@@ -1,14 +1,20 @@
 #include "samples.hpp"
 
 #include <algorithm>
+#include <functional>
+#include <map>
 #include <optional>
 
 #include "tal/archive.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
 
 #include "tal/testing.hpp"
+
+#include "comicfiles.hpp"
 
 // What more than one file of the trials makes: the records of the National Library of Poland and
 // comics.
@@ -63,9 +69,9 @@ std::string answer(const std::vector<std::string>& records) {
 // What a ComicInfo.xml of `fields` holds.
 std::string info(const std::string& fields) { return R"(<?xml version="1.0" encoding="utf-8"?><ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">)" + fields + "</ComicInfo>"; }
 
-// A comic at `where` of the desk, a zip of `pages` pages `wide` pixels wide, with `told` as its
-// ComicInfo.xml when it is given.
-void write_comic(Desk& desk, const std::string& where, std::size_t pages, const std::string& told, int wide) {
+// A comic at `where` of the desk, an archive of `format` of `pages` pages `wide` pixels wide, with
+// `told` as its ComicInfo.xml when it is given.
+void write_comic(Desk& desk, const std::string& where, std::size_t pages, const std::string& told, int wide, tal::archive::Format format) {
     const tal::Port<tal::fs::Files> files{desk.memory};
     std::vector<tal::archive::Piece> pieces;
 
@@ -89,8 +95,31 @@ void write_comic(Desk& desk, const std::string& where, std::size_t pages, const 
         pieces.push_back({Path{"/T/nic.txt"}, Path{"nic.txt"}});
     }
 
-    (void)tal::wait(desk.loop, tal::archive::packed(Path{"/T/made.zip"}, tal::archive::Format::zip, pieces, files));
+    (void)tal::wait(desk.loop, tal::archive::packed(Path{"/T/made.zip"}, format, pieces, files));
     tal::wait(desk.loop, desk.memory->move(Path{"/T/made.zip"}, Path{where}));
+}
+
+// The files of the archive at `where` of the desk, in their order, each with
+// the sum of what it holds; empty for what cannot be opened.
+std::string members_of(Desk& desk, const std::string& where) {
+    std::string made;
+
+    try {
+        const std::optional<twa::Unbound> opened = tal::wait(desk.loop, twa::comic_opened(tal::Port<tal::fs::Files>{desk.memory}, Path{where}));
+
+        for (std::size_t at = 0; opened && at < opened->listed->members.size(); ++at) {
+            const tal::archive::Member& one = opened->listed->members[at];
+
+            if (one.type != tal::fs::Type::file) continue;
+
+            const std::map<std::size_t, tal::Bytes> read = tal::wait(desk.loop, twa::members_read(*opened, {at}, static_cast<std::size_t>(one.size) + 1));
+
+            made += one.stored + " " + std::to_string(std::hash<std::string>{}(tal::text::of(read.at(at)))) + "\n";
+        }
+    } catch (const tal::Trouble&) {
+    }
+
+    return made;
 }
 
 }

@@ -449,6 +449,7 @@ std::string written(const Library& one) {
     made.put("certain", tal::json::Value{one.certain});
     made.put("trash_days", tal::json::Value{static_cast<std::int64_t>(one.trash_days)});
     made.put("retag", tal::json::Value{one.retag});
+    made.put("convert", tal::json::Value{one.convert});
     made.put("choosing", tal::json::Value{static_cast<std::int64_t>(one.choosing)});
     made.put("layout", tal::json::Value{std::string{layout_word(one.layout)}});
     made.put("dated_names", tal::json::Value{one.dated_names});
@@ -473,11 +474,12 @@ std::string written(const Library& one) {
 
 // What library.json `text` says: a library of this twa; one of the old twa (a version before this
 // one, or none); or broken, with why and where, for a text that is not JSON, not an object, or
-// whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the threshold
-// of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off; so may the
-// layout of memories (`layout`: by days), their names by the moment taken (`dated_names`: on) and
-// the writing of their dates set right (`write_dates`: on), what the review reports (`reports`, an
-// object of switches, each missing on) and the groups folded in its window (`folded`: none).
+// whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the
+// threshold of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off; so
+// may the layout of memories (`layout`: by days), their names by the moment taken (`dated_names`:
+// on) and the writing of their dates set right (`write_dates`: on), what the review reports
+// (`reports`, an object of switches, each missing on) and the groups folded in its window
+// (`folded`: none).
 Shelf read_shelf(std::string_view text) {
     Shelf made;
     tal::json::Value document;
@@ -540,6 +542,12 @@ Shelf read_shelf(std::string_view text) {
         if (retag->kind() != tal::json::Kind::boolean) return wrong("retag", retag);
 
         made.library.retag = retag->boolean();
+    }
+
+    if (const tal::json::Value* convert = document.find("convert")) {
+        if (convert->kind() != tal::json::Kind::boolean) return wrong("convert", convert);
+
+        made.library.convert = convert->boolean();
     }
 
     if (const tal::json::Value* choosing = document.find("choosing")) {
@@ -724,8 +732,8 @@ tal::Task<void> rewrite_library(tal::Port<tal::fs::Files> files, tal::Path root,
     co_await std::move(writing);
 }
 
-// Which of `entries` is the folder `.twa` (of a library, when the folder it lies in is one), if any:
-// the first.
+// Which of `entries` is the folder `.twa` (of a library, when the folder it lies in is one), if
+// any: the first.
 std::optional<std::size_t> den_of(const std::vector<tal::fs::Entry>& entries) {
     for (std::size_t at = 0; at < entries.size(); ++at) {
         const tal::fs::Entry& one = entries[at];

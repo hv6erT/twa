@@ -85,7 +85,8 @@ private:
 // whether they are named by the moment they were taken and whether their dates set right are
 // written; then the review: whether what is certain is carried without a plan, of music whether the
 // tags of the release chosen are written (`retag`), of books their tags or the packages of their
-// EPUB files, of films, music and books what it reports,
+// EPUB files, of comics what their files say and whether other archives are turned into CBZ
+// (`convert`), of films, music and books what it reports,
 // under a line of its own (`Reports`, what is uneven only of music and books); the threshold of
 // choosing alone (off, 70, 80, 90%) where sources are asked, of all but memories; last the days of
 // the library's trash. Each group under its heading, with why where it was guessed; the groups of
@@ -197,6 +198,10 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
     else if (library_.holding == Holding::audiobooks) lines_.push_back(Line{Pick::retag, said::library::retag_audiobooks(), said::library::retag_audiobooks_hint()});
     else if (books) lines_.push_back(Line{Pick::retag, said::library::retag_ebooks(), said::library::retag_ebooks_hint()});
+    else if (comics) {
+        lines_.push_back(Line{Pick::retag, said::library::retag_comics(), said::library::retag_comics_hint()});
+        lines_.push_back(Line{Pick::convert, said::library::convert(), said::library::convert_hint()});
+    }
 
     if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::reports(), {}, false, true});
@@ -214,6 +219,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
             else lines_.push_back(Line{Pick::report_albums, said::library::report_ebooks(), said::library::report_ebooks_hint()});
         } else if (comics) {
             lines_.push_back(Line{Pick::report_albums, said::library::report_comics(), said::library::report_comics_hint()});
+            lines_.push_back(Line{Pick::report_missing, said::library::report_missing_comics(), said::library::report_missing_comics_hint()});
             lines_.push_back(Line{Pick::report_broken, said::library::report_broken(), said::library::report_broken_hint()});
         } else {
             lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
@@ -332,6 +338,7 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::write_dates: return library_.write_dates;
         case Pick::certain: return library_.certain;
         case Pick::retag: return library_.retag;
+        case Pick::convert: return library_.convert;
         case Pick::report_misplaced: return library_.reports.misplaced;
         case Pick::report_missing: return library_.reports.missing;
         case Pick::report_narrow: return library_.reports.narrow;
@@ -420,6 +427,7 @@ void LibraryChoices::choose(std::size_t row) {
         case Pick::write_dates: made.write_dates = !made.write_dates; break;
         case Pick::certain: made.certain = !made.certain; break;
         case Pick::retag: made.retag = !made.retag; break;
+        case Pick::convert: made.convert = !made.convert; break;
         case Pick::report_misplaced: made.reports.misplaced = !made.reports.misplaced; break;
         case Pick::report_missing: made.reports.missing = !made.reports.missing; break;
         case Pick::report_narrow: made.reports.narrow = !made.reports.narrow; break;
@@ -568,9 +576,9 @@ tal::Task<void> FoundingCard::look_at_root() {
     co_await std::move(counting);
 }
 
-// Counts the folders, films, sound, photos and NFO files under the root, folder after folder, `.twa`
-// and what is hidden aside, the videos whose names say when they were taken among the films, and
-// neither the artwork of films nor of music among the photos; a folder that cannot be read is
+// Counts the folders, films, sound, photos and NFO files under the root, folder after folder,
+// `.twa` and what is hidden aside, the videos whose names say when they were taken among the films,
+// and neither the artwork of films nor of music among the photos; a folder that cannot be read is
 // passed by. The guess of what the library holds follows the count until a choice is made by hand.
 // Last, the first photos and sound files are read for the examples of names.
 tal::Task<void> FoundingCard::count() {
@@ -706,7 +714,7 @@ tal::Task<void> FoundingCard::read_comics() {
             for (tal::Path up = one.parent(); up.within(root_) && !up.same(root_); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
 
             ComicsFound found = co_await comics_read(files_, *entry, std::move(above), year, read);
-            const Recognized known = co_await comics_recognized(files_, root_, *entry, std::move(found), folders, year);
+            const Recognized known = co_await comics_recognized(files_, root_, *entry, std::move(found), folders, library_.convert, year);
 
             if (!known.inside.empty()) made.push_back(known.inside.front());
         } catch (const tal::Trouble&) {
@@ -892,10 +900,10 @@ void FoundingView::focus_in() { choices_->list().focus(); }
 // The card it shows.
 FoundingCard& FoundingView::founding_card() const { return static_cast<FoundingCard&>(card()); }
 
-// Shows the card as it stands: the heading, the note of what is there or of the count, the
-// choices with why (once counted, the cursor on the kind guessed where it stands on a kind and
-// nothing was chosen by hand), the examples, the button that founds (disabled for a library already, or
-// while founding) and a trouble when founding failed.
+// Shows the card as it stands: the heading, the note of what is there or of the count, the choices
+// with why (once counted, the cursor on the kind guessed where it stands on a kind and nothing was
+// chosen by hand), the examples, the button that founds (disabled for a library already, or while
+// founding) and a trouble when founding failed.
 void FoundingView::show() {
     const FoundingCard& card = founding_card();
     const Census& census = card.census();

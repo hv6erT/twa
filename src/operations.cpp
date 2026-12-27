@@ -20,6 +20,7 @@
 #include "altering.hpp"
 #include "archiving.hpp"
 #include "backedfiles.hpp"
+#include "comicfiles.hpp"
 #include "item.hpp"
 #include "library.hpp"
 #include "renaming.hpp"
@@ -209,6 +210,8 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), tidying_(shelving.tidying), items_(shelving.items), thrown_(std::move(shelving.thrown)), steps_(std::move(shelving.before)),
       label_(std::move(shelving.library)) {
     for (Placing& one : shelving.placings) {
+        if (one.binding) bindings_.emplace(one.source.where.text(), std::move(*one.binding));
+
         sources_.push_back(std::move(one.source));
         aims_.push_back(std::move(one.to));
     }
@@ -245,6 +248,12 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         const bool staged = sources_[at].where.within(trash);
 
+        if (const ComicBinding* binding = binding_of(sources_[at])) {
+            log_->steps.push_back(bind_step(sources_[at].where, aims_[at], *binding));
+
+            continue;
+        }
+
         log_->steps.push_back(TidyStep{kind_ == Kind::move || staged ? TidyStep::Deed::move : TidyStep::Deed::copy, sources_[at].where, aims_[at]});
     }
 
@@ -277,9 +286,9 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::sh
 // with it till it is taken off the list.
 Operation::Operation(Operations& queue, std::shared_ptr<Reading> reading) : queue_(&queue), kind_(Kind::review), reading_(std::move(reading)) { label_ = reading_->name(); }
 
-// An operation of `queue` that writes an archive anew through `files` by `rewrite` (`Kind::archive`):
-// what is added, moved out, removed, renamed or made. Its sources are the entries it touches, its
-// target the archive. It waits until the queue starts it.
+// An operation of `queue` that writes an archive anew through `files` by `rewrite`
+// (`Kind::archive`): what is added, moved out, removed, renamed or made. Its sources are the
+// entries it touches, its target the archive. It waits until the queue starts it.
 Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite rewrite)
     : queue_(&queue), kind_(Kind::archive), files_(std::move(files)), target_(rewrite.archive), rewrite_(std::move(rewrite)) {
     for (const std::vector<tal::fs::Entry>* part : {&rewrite_->added, &rewrite_->taken, &rewrite_->touched}) sources_.insert(sources_.end(), part->begin(), part->end());
@@ -939,7 +948,7 @@ tal::Task<void> Operation::take_step(std::size_t step) {
 void Operation::follow_placing(std::size_t at, std::size_t traced) {
     const tal::Path aim = aims_[at];
     const tal::Path& source = sources_[at].where;
-    const auto went = std::find_if(traces_.begin() + static_cast<std::ptrdiff_t>(traced), traces_.end(), [&source](const Trace& one) { return (one.deed == Deed::copied || one.deed == Deed::moved) && one.from.same(source); });
+    const auto went = std::find_if(traces_.begin() + static_cast<std::ptrdiff_t>(traced), traces_.end(), [&source](const Trace& one) { return (one.deed == Deed::copied || one.deed == Deed::moved || one.deed == Deed::bound) && one.from.same(source); });
     const tal::Path to = went != traces_.end() ? went->to : tal::Path{};
 
     if (to.same(aim) || folder(sources_[at])) return;
@@ -1131,7 +1140,9 @@ tal::Task<void> Operation::finish_log() {
 tal::Task<Operation::Passage> Operation::clear_way(std::size_t at) {
     const TidyStep step = log_->steps[at];
 
-    if ((step.deed != TidyStep::Deed::move && step.deed != TidyStep::Deed::copy) || step.to.empty() || (step.doing && step.deed == TidyStep::Deed::copy)) co_return Passage::go;
+    const bool written = step.deed == TidyStep::Deed::copy || step.deed == TidyStep::Deed::bind;
+
+    if ((step.deed != TidyStep::Deed::move && !written) || step.to.empty() || (step.doing && written) || step.to.same(step.from)) co_return Passage::go;
 
     tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(step.to);
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
@@ -1395,7 +1406,7 @@ tal::Task<void> Operation::count_bytes() {
             } catch (const tal::Trouble&) {
             }
 
-            if (renamed) continue;
+            if (renamed && binding_of(one) == nullptr) continue;
         }
 
         if (!folder(one)) {
@@ -1567,8 +1578,9 @@ tal::Task<void> Operation::place(tal::fs::Entry source, tal::Path into) {
 tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to, std::optional<std::size_t> logged) {
     const tal::Path into = to.parent();
     const bool inside = folder(source) && into.within(source.where);
+    const bool rewriting = binding_of(source) != nullptr && to.same(source.where);
 
-    if (inside || (kind_ == Kind::move && to.same(source.where))) {
+    if (inside || (kind_ == Kind::move && to.same(source.where) && !rewriting)) {
         Question refused{Question::Concern::trouble, source, std::nullopt, inside ? said::operations::inside(source.where.text()) : said::operations::there(source.where.text()), {Answer::skip, Answer::abort}};
         tal::Task<Answer> settling = settle_question(refused);
         const Answer chosen = co_await std::move(settling);
@@ -1582,7 +1594,8 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to, std::op
     }
 
     tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
-    const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+    const std::optional<tal::fs::Entry> found = co_await std::move(looking);
+    const std::optional<tal::fs::Entry> there = rewriting ? std::nullopt : found;
     tal::fs::Conflict how = tal::fs::Conflict::fail;
     bool lift = false;
 
@@ -1743,16 +1756,25 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
 // operation, to be placed from there.
 bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ && !root_.empty() && one.where.within(library_trash(root_)); }
 
+// How the CBZ that `one` goes into the library as is to be made; null for one that goes as it is.
+const ComicBinding* Operation::binding_of(const tal::fs::Entry& one) const {
+    const auto found = bindings_.find(one.where.text());
+
+    return found != bindings_.end() ? &found->second : nullptr;
+}
+
 // Copies or moves `source` to `to` by the rule `how`, or gives an entry of the system's trash back
 // there (into a folder made when it is gone; one of a library's trash by a move), leaving a trace;
 // a move into a library's trash is noted in its ledger first (`note_aside`); a trouble asks whether
 // to try again (also with the rights of an administrator, `settle_refusal`), skip the entry or
-// stop; with `lift`, it goes with those rights from the first. What a coming in furnishes, written
+// stop; with `lift`, it goes with those rights from the first. A comic that goes in as a CBZ is
+// written there anew (`bind_comic`). What a coming in furnishes, written
 // first into the library's trash, moves out of it even in a copy, so that no copy of it stays
 // there.
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how, bool lift) {
     const bool copying_it = (kind_ == Kind::copy || kind_ == Kind::sync) && !furnishing(source);
     const bool kept_aside = library_of_aside(source.where).has_value();
+    const ComicBinding* binding = binding_of(source);
 
     if (planning_) {
         unpacks_.push_back(Unpack{tal::archive::Pick{source.where, to}, how, lift, Trace{Deed::copied, source.where, to, {}, {}, {}}});
@@ -1776,7 +1798,13 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
                 co_await std::move(founding);
             }
 
-            if (kind_ == Kind::restore && !kept_aside) {
+            if (binding != nullptr) {
+                progress_->expect(sizes_[done_]);
+
+                tal::Task<void> rebinding = bind_comic(files_, backed_, source.where, to, *binding, progress_);
+
+                co_await std::move(rebinding);
+            } else if (kind_ == Kind::restore && !kept_aside) {
                 tal::Task<void> restoring = files_->restore(tal::fs::Trashed{to, source.where}, how);
 
                 co_await std::move(restoring);
@@ -1797,7 +1825,12 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
             partial_ += progress_->total();
             progress_.reset();
 
-            if (kind_ == Kind::restore && !kept_aside) traces_.push_back(Trace{Deed::restored, origin_of(source.where), to, source.where, {}, {}});
+            if (binding != nullptr) {
+                Trace trace{Deed::bound, source.where, to, binding->kept, {}, {}};
+
+                trace.after.comic = *binding;
+                traces_.push_back(std::move(trace));
+            } else if (kind_ == Kind::restore && !kept_aside) traces_.push_back(Trace{Deed::restored, origin_of(source.where), to, source.where, {}, {}});
             else traces_.push_back(Trace{copying_it ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
 
             co_return;
@@ -2901,7 +2934,8 @@ tal::Task<void> Operation::close_ring(std::size_t at) {
 // shortcut made goes (never what it leads to), a folder made goes when it is empty, an empty file
 // made goes while it is still empty, an entry altered takes its properties as they were, and an
 // entry given back from the trash goes there again (where the trash keeps it now goes into the
-// step). What stands in the way is never replaced: the step fails.
+// step); what a CBZ was made of comes back and the CBZ goes. What stands in the way is never
+// replaced: the step fails.
 tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
     switch (step.deed) {
         case Deed::copied: {
@@ -2956,6 +2990,13 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
             tal::Task<void> altering = restore_entry(files_, backed_, step.from, step.before, step.after);
 
             co_await std::move(altering);
+
+            break;
+        }
+        case Deed::bound: {
+            tal::Task<void> unbinding = unbind_comic(files_, backed_, step.from, step.to, step.after.comic ? *step.after.comic : ComicBinding{});
+
+            co_await std::move(unbinding);
 
             break;
         }
@@ -3038,6 +3079,13 @@ tal::Task<void> Operation::redo_step(Trace& step) {
             tal::Task<void> altering = alter_entry(files_, backed_, step.from, step.before, step.after);
 
             co_await std::move(altering);
+
+            break;
+        }
+        case Deed::bound: {
+            tal::Task<void> rebinding = bind_comic(files_, backed_, step.from, step.to, step.after.comic ? *step.after.comic : ComicBinding{});
+
+            co_await std::move(rebinding);
 
             break;
         }
@@ -3200,8 +3248,8 @@ std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::
     return made;
 }
 
-// Puts the writing anew of an archive (`rewrite`) through `files` at the end of the queue. It starts
-// once no earlier one holds its volumes.
+// Puts the writing anew of an archive (`rewrite`) through `files` at the end of the queue. It
+// starts once no earlier one holds its volumes.
 std::shared_ptr<Operation> Operations::rewrite(tal::Port<tal::fs::Files> files, Rewrite rewrite) {
     auto made = std::make_shared<Operation>(*this, std::move(files), std::move(rewrite));
 
@@ -3411,8 +3459,8 @@ bool Operations::occupies(const tal::Path& one) const {
     return false;
 }
 
-// Whether `one` is an entry an operation not finished yet works on, or lies in one: then nothing may
-// go into it.
+// Whether `one` is an entry an operation not finished yet works on, or lies in one: then nothing
+// may go into it.
 bool Operations::encloses(const tal::Path& one) const {
     for (const std::shared_ptr<Operation>& held : held_) {
         if (held->finished()) continue;

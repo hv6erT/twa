@@ -98,6 +98,20 @@ tal::Path library_trash(const tal::Path& root) { return root / den / trash_folde
 // moment of `clock`: "<stamp>-was-<name>".
 tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock) { return library_trash(root) / (stamp_of(clock) + "-was-" + std::string{name}); }
 
+// The place of `name` in the trash of the library at `root` (`put_aside`), "name (2)" and on when
+// another put aside by the same steps took that name (`taken`), taken from now on.
+tal::Path free_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock, std::set<std::string>& taken) {
+    const tal::Path plain{std::string{name}};
+    const std::string stem{plain.stem()};
+    const std::string extension{plain.extension()};
+    tal::Path made = put_aside(root, name, clock);
+
+    for (int number = 2; !taken.insert(made.text()).second; ++number)
+        made = put_aside(root, stem + " (" + std::to_string(number) + ")" + (extension.empty() ? std::string{} : "." + extension), clock);
+
+    return made;
+}
+
 // The root of the library whose trash `folder` is (`library_trash`), or none for any other folder.
 std::optional<tal::Path> library_of_trash(const tal::Path& folder) {
     const tal::Path den_folder = folder.parent();
@@ -236,7 +250,8 @@ tal::Task<std::size_t> trash_emptied(tal::Port<tal::fs::Files> files, Aged aged)
 }
 
 // The episodes of the series in the folder `folder` of `files`: those lying in it and those of the
-// folders in it (its seasons), in the order of their seasons and numbers. The year `now` bounds the years of names.
+// folders in it (its seasons), in the order of their seasons and numbers. The year `now` bounds the
+// years of names.
 tal::Task<std::vector<DiskEpisode>> episodes_of(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
     std::vector<DiskEpisode> made = co_await episodes_in(files, folder, now);
     std::vector<tal::fs::Entry> inside;

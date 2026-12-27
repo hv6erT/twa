@@ -1626,9 +1626,9 @@ void Screen::follow_with(std::string_view asked) {
     workspace_->activate(*from);
 }
 
-// A new card of the properties for the folder card `source`: in a library of music the album card, in
-// one of books the card of the book, else the card of the properties, with the filter, switches and pin it had the last time one
-// gave its place to an album card (`refit`).
+// A new card of the properties for the folder card `source`: in a library of music the album card,
+// in one of books the card of the book, else the card of the properties, with the filter, switches
+// and pin it had the last time one gave its place to an album card (`refit`).
 std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) const {
     if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(Subject::music));
 
@@ -1751,8 +1751,8 @@ void Screen::follow_found(const std::vector<Operation::Trace>& traces, bool undo
         if (folder == nullptr || !folder->delve()) continue;
 
         for (const Operation::Trace& one : traces) {
-            if (!undoing && (one.deed == Deed::moved || one.deed == Deed::trashed || one.deed == Deed::erased)) folder->forget_found(one.from);
-            else if (undoing && (one.deed == Deed::moved || one.deed == Deed::copied || one.deed == Deed::made || one.deed == Deed::created)) folder->forget_found(one.to);
+            if (!undoing && (one.deed == Deed::moved || one.deed == Deed::trashed || one.deed == Deed::erased || (one.deed == Deed::bound && !one.kept.empty() && !one.from.same(one.to)))) folder->forget_found(one.from);
+            else if (undoing && (one.deed == Deed::moved || one.deed == Deed::copied || one.deed == Deed::made || one.deed == Deed::created || one.deed == Deed::bound)) folder->forget_found(one.to);
         }
     }
 }
@@ -3698,16 +3698,18 @@ void Screen::show_bar_again() {
     foot_->choose(*bar_);
 }
 
-// The cards of an album and of a book that show a file whose tags `traces`, undone or redone,
-// changed read it again: a folder does not change with the tags of what lies deeper in it.
+// The cards of an album, of a book and of a comic that show a file whose tags `traces`, undone or
+// redone, changed read it again: a folder does not change with the tags of what lies deeper in it.
 void Screen::reread_tags(const std::vector<Operation::Trace>& traces) {
     const auto changed = [&traces](const auto& card) {
-        return std::any_of(traces.begin(), traces.end(), [&card](const Operation::Trace& one) { return one.deed == Operation::Deed::altered && card.showing(one.from); });
+        return std::any_of(traces.begin(), traces.end(), [&card](const Operation::Trace& one) {
+            return (one.deed == Operation::Deed::altered && card.showing(one.from)) || (one.deed == Operation::Deed::bound && (card.showing(one.from) || card.showing(one.to)));
+        });
     };
 
     for (Card* one : workspace_->cards()) {
         if (auto* album = dynamic_cast<AlbumCard*>(one); album != nullptr && !album->busy() && changed(*album)) album->relook();
-        else if (auto* book = dynamic_cast<BookCard*>(one); book != nullptr && changed(*book)) book->relook();
+        else if (auto* tagged = dynamic_cast<TaggedCard*>(one); tagged != nullptr && changed(*tagged)) tagged->relook();
     }
 }
 

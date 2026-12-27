@@ -39,6 +39,12 @@ struct BookChanges {
     friend bool operator==(const BookChanges&, const BookChanges&) = default;
 };
 
+struct FieldChange {
+    std::string field{};
+    std::string was{};
+    std::string as{};
+};
+
 struct ChangeSaid {
     std::string text{};
     std::size_t field_end = 0;
@@ -65,6 +71,8 @@ struct Numbered {
 [[nodiscard]] BookChanges book_changes(const std::vector<BookTags>& held, const Book& as);
 
 [[nodiscard]] std::string field_said(BookField one);
+
+[[nodiscard]] std::vector<ChangeSaid> changes_laid(const std::vector<FieldChange>& changes);
 
 [[nodiscard]] std::vector<ChangeSaid> changes_said(const BookChanges& changes);
 

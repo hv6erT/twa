@@ -29,6 +29,10 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
 - **Biblioteki książek.** Audiobooki i ebooki w układzie Audiobookshelf, Jellyfina, Pleksa albo
   Kavity: lektor, cykl i rok z tagów, nazw i katalogu Biblioteki Narodowej, okładka i opis obok
   książki.
+- **Biblioteki komiksów.** Tomy, zeszyty i manga w układzie, który czytają Kavita i Komga, nazwane
+  według `ComicInfo.xml` albo nazw plików, z brakującymi tomami w folderze serii; tytuły i numery z
+  Biblioteki Narodowej, AniList (manga) i Comic Vine (z kluczem); na życzenie opis zapisany w pliku
+  i CBR, CB7 albo CBT zamienione na CBZ.
 - **Duże foldery.** Folder wczytuje się partiami; bibliotekę dziesięciu tysięcy filmów twa
   rozpoznaje w kilka sekund, a przy kolejnym otwarciu czyta tylko to, co się zmieniło.
 - Polski i angielski, skórki, własne skróty, układ zapamiętany między uruchomieniami.

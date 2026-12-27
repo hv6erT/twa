@@ -66,12 +66,18 @@ tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path place) {
 Alteration kept_alteration(Alteration one, const tal::Path& root) {
     if (one.package) one.package->kept = tal::Path::restored(kept_place(one.package->kept, root));
 
+    if (one.comic)
+        for (tal::Path* place : {&one.comic->kept, &one.comic->fresh}) *place = tal::Path::restored(kept_place(*place, root));
+
     return one;
 }
 
 // `one` with the place an EPUB is kept at in the trash under `root` again (`place_kept`).
 Alteration alteration_kept(Alteration one, const tal::Path& root) {
     if (one.package) one.package->kept = place_kept(std::string{one.package->kept.stored()}, root);
+
+    if (one.comic)
+        for (tal::Path* place : {&one.comic->kept, &one.comic->fresh}) *place = place_kept(std::string{place->stored()}, root);
 
     return one;
 }
@@ -105,7 +111,7 @@ tal::json::Value entry_saved(const HistoryEntry& one, const tal::Path& root) {
         step.put("to", kept_place(trace.to, root));
         step.put("kept", kept_place(trace.kept, root));
 
-        if (trace.deed == Operation::Deed::altered) {
+        if (trace.deed == Operation::Deed::altered || trace.deed == Operation::Deed::bound) {
             step.put("before", alteration_saved(kept_alteration(trace.before, root)));
             step.put("after", alteration_saved(kept_alteration(trace.after, root)));
         }
@@ -307,6 +313,19 @@ tal::Task<std::string> unreversible(tal::Port<tal::fs::Files> files, HistoryEntr
 
                     if (!kept) co_return said::chronicle::trash_gone(std::string{step.from.name()});
                 }
+
+                break;
+            }
+            case Operation::Deed::bound: {
+                const bool standing = co_await there(files, step.to);
+
+                if (!standing) co_return said::chronicle::gone(step.to.text());
+
+                if (step.kept.empty()) break;
+
+                const bool kept = co_await there(files, step.kept);
+
+                if (!kept) co_return said::chronicle::trash_gone(std::string{step.from.name()});
 
                 break;
             }

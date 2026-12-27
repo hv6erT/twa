@@ -27,11 +27,17 @@ constexpr std::int64_t seen_music_version = 8;
 // say of it (8 since the description beside a book goes before its files).
 constexpr std::int64_t seen_books_version = 9;
 
-// The version of seen.json of a library of comics: 2 since a comic keeps whether it is a manga.
-constexpr std::int64_t seen_comics_version = 2;
+// The version of seen.json of a library of comics: 3 since a comic keeps what its ComicInfo.xml
+// says; 4 for one that turns other archives into CBZ, where they go elsewhere.
+constexpr std::int64_t seen_comics_version = 3;
+constexpr std::int64_t seen_converted_version = 4;
 
-// The version of seen.json of a library that holds `holding`.
-std::int64_t version_for(Holding holding) { return holding == Holding::comics ? seen_comics_version : of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
+// The version of seen.json of the library `one`.
+std::int64_t version_for(const Library& one) {
+    if (one.holding == Holding::comics) return one.convert ? seen_converted_version : seen_comics_version;
+
+    return of_books(one.holding) ? seen_books_version : one.holding == Holding::music ? seen_music_version : seen_version;
+}
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -133,6 +139,16 @@ tal::json::Value comics_saved(const ShelvedComics& one) {
 
         if (volume.manga) each.put("manga", true);
 
+        if (volume.sealed) each.put("sealed", true);
+
+        if (volume.scans) each.put("scans", true);
+
+        if (volume.cbz) each.put("cbz", true);
+
+        if (volume.size > 0) each.put("size", static_cast<std::int64_t>(volume.size));
+
+        if (volume.told) each.put("told", told_saved(*volume.told));
+
         all.push(std::move(each));
     }
 
@@ -182,6 +198,13 @@ ShelvedComics comics_kept(const tal::json::Value& record) {
             volume.broken = yes_at(each, "broken");
             volume.guessed = yes_at(each, "guessed");
             volume.manga = yes_at(each, "manga");
+            volume.sealed = yes_at(each, "sealed");
+            volume.scans = yes_at(each, "scans");
+            volume.cbz = yes_at(each, "cbz");
+            volume.size = static_cast<std::uint64_t>(std::max<std::int64_t>(number_at(each, "size").value_or(0), 0));
+
+            if (const tal::json::Value* told = each.find("told")) volume.told = told_kept(*told);
+
             made.all.push_back(std::move(volume));
         }
 
@@ -661,7 +684,7 @@ tal::Task<void> Seen::write_changes() {
 
         tal::json::Value record = tal::json::Value::object();
 
-        record.put("version", version_for(library_.holding));
+        record.put("version", version_for(library_));
         record.put("holding", static_cast<std::int64_t>(library_.holding));
         record.put("server", static_cast<std::int64_t>(library_.server));
         record.put("layout", static_cast<std::int64_t>(library_.layout));
@@ -699,7 +722,7 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
         co_return made;
     }
 
-    if (record.kind() != tal::json::Kind::object || number_at(record, "version") != version_for(library_.holding)) co_return made;
+    if (record.kind() != tal::json::Kind::object || number_at(record, "version") != version_for(library_)) co_return made;
 
     if (number_at(record, "holding") != static_cast<std::int64_t>(library_.holding) || number_at(record, "server") != static_cast<std::int64_t>(library_.server)) co_return made;
 
