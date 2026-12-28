@@ -22,7 +22,6 @@
 #include "bookshelf.hpp"
 #include "card.hpp"
 #include "library.hpp"
-#include "view.hpp"
 
 namespace twa {
 
@@ -123,7 +122,7 @@ private:
     tal::Hooks hooks_;
 };
 
-class FoundingCard : public Card {
+class FoundingCard : public LendingCard {
 public:
     FoundingCard(tal::Port<tal::fs::Files> files, tal::Path root);
 

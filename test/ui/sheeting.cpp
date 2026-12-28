@@ -39,7 +39,7 @@
 #include "sheet.hpp"
 #include "sieve.hpp"
 #include "spinner.hpp"
-#include "view.hpp"
+#include "card.hpp"
 #include "workspace.hpp"
 
 // W3b: the card of media properties. Its sheet is made from descriptions put together here, as

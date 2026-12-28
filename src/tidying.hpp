@@ -30,7 +30,6 @@
 #include "shelving.hpp"
 #include "stepping.hpp"
 #include "vetting.hpp"
-#include "view.hpp"
 
 namespace twa {
 

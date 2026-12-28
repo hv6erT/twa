@@ -26,7 +26,6 @@
 #include "skins.hpp"
 #include "translations.hpp"
 #include "vetting.hpp"
-#include "view.hpp"
 
 namespace twa {
 
@@ -290,7 +289,7 @@ private:
 
 enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading, sources, sieve, furnish };
 
-class OptionsCard : public Card {
+class OptionsCard : public LendingCard {
 public:
     explicit OptionsCard(std::shared_ptr<Options> options, OptionsPart part = OptionsPart::look);
 

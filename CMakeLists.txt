@@ -191,7 +191,6 @@ add_library(twa-core STATIC
   src/tidying.cpp
   src/altering.cpp
   src/stepping.cpp
-  src/gallery.cpp
   src/imdb.cpp
   src/imdbsource.cpp
   src/leftover.cpp
@@ -250,7 +249,6 @@ add_library(twa-core STATIC
   src/journal.cpp
   src/logfile.cpp
   src/librarydesk.cpp
-  src/layouts.cpp
   src/lookups.cpp
   src/library.cpp
   src/mainmenu.cpp
@@ -262,7 +260,7 @@ add_library(twa-core STATIC
   src/optionsview.cpp
   src/optionsheet.cpp
   src/viewport.cpp
-  src/pane.cpp
+  src/panewords.cpp
   src/photos.cpp
   src/memories.cpp
   src/memoryplaces.cpp
@@ -291,11 +289,19 @@ add_library(twa-core STATIC
   src/spinner.cpp
   src/translations.cpp
   src/tree.cpp
-  src/topbar.cpp
   src/vetting.cpp
-  src/view.cpp
   src/weighing.cpp
-  src/workspace.cpp)
+  src/workspace.cpp
+  src/workspace/bin.cpp
+  src/workspace/card.cpp
+  src/workspace/carriage.cpp
+  src/workspace/gallery.cpp
+  src/workspace/layouts.cpp
+  src/workspace/layoutsbar.cpp
+  src/workspace/pane.cpp
+  src/workspace/saving.cpp
+  src/workspace/view.cpp
+  src/workspace/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)
 target_link_libraries(twa-core PUBLIC tal-ui tal-net tal-media)

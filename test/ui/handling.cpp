@@ -911,18 +911,18 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
 
     shown.document.mouse(Press::move, MouseButton::left, *a);
 
-    SAME(carried(), twa::said::drag::toward("b.txt", "A"));
+    SAME(carried(), twa::trial::toward("b.txt", "A"));
     SAME(tone(), std::string{"target"});
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{75, 15});
 
-    SAME(carried(), twa::said::drag::toward("b.txt", "A"));
+    SAME(carried(), twa::trial::toward("b.txt", "A"));
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
     scene.wait(0ms);
 
     OUGHT(scene.row(29).find(twa::said::bin::trash()) != std::string::npos);
-    SAME(carried(), twa::said::drag::toward("b.txt", twa::said::drag::sized(twa::said::drag::trash(), tal::text::size(3))));
+    SAME(carried(), twa::trial::toward("b.txt", twa::said::drag::sized(twa::said::drag::trash(), tal::text::size(3))));
     SAME(tone(), std::string{"remove"});
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{5, 0});
@@ -990,7 +990,7 @@ TRIAL("Entries carried: a folder opens after a while under them") {
     shown.document.mouse(Press::move, MouseButton::left, *a);
     scene.wait(300ms);
 
-    SAME(carried(), twa::said::drag::held(twa::said::drag::toward("b.txt", "A")));
+    SAME(carried(), twa::trial::held(twa::trial::toward("b.txt", "A")));
 
     shown.document.mouse(Press::move, MouseButton::left, *c);
     scene.wait(1s);
@@ -1002,7 +1002,7 @@ TRIAL("Entries carried: a folder opens after a while under them") {
 
     for (int step = 0; step < 4; ++step) scene.wait(100ms);
 
-    SAME(carried(), twa::said::drag::held(twa::said::drag::toward("b.txt", "A")));
+    SAME(carried(), twa::trial::held(twa::trial::toward("b.txt", "A")));
     SAME(scene.at(Spot{2, a->y}).look.paper, scene.at(Spot{3, a->y}).look.paper);
     OUGHT(scene.at(Spot{80, a->y}).look.paper != scene.at(Spot{2, a->y}).look.paper);
 
@@ -1644,10 +1644,10 @@ TRIAL("Handling: folder cards go along with the folder twa moves") {
 
 // W8h. The view of the queue: at the top the operation it is about (its sign, what it does, its
 // bar), under it the groups (under way, paused, in the queue numbered, finished), a waiting one
-// saying the volume it waits for; at the foot of the screen the bar of the queue with its sign, what
-// it does and how many more. Space pauses the one under the cursor, which gives its volume to the
-// next, and resumes it, which then waits for the volume; Alt+↑ moves a waiting one, never past one
-// it depends on (the line of the keys says which); the right button opens its menu; Del drops a
+// saying the volume it waits for; at the foot of the screen the bar of the queue with its sign,
+// what it does and how many more. Space pauses the one under the cursor, which gives its volume to
+// the next, and resumes it, which then waits for the volume; Alt+↑ moves a waiting one, never past
+// one it depends on (the line of the keys says which); the right button opens its menu; Del drops a
 // waiting one at once; Ctrl+Del clears the finished; Ctrl+Enter shows its target in a folder card.
 TRIAL("The view of the queue: the top, the groups, pausing, the order and the menu") {
     Desk desk;
@@ -1841,7 +1841,8 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
 // What the queue works on: the move of b.txt into A, held on its way, and the move of A into Z,
 // waiting after it. In the folder card both rows are faint with the sign of the stage of their
 // operation, c.txt is not. Neither can be thrown away, renamed, cut or carried with the mouse, and
-// nothing carried goes into A; b.txt can still be copied. Once the queue is done, the rows are free.
+// nothing carried goes into A; b.txt can still be copied. Once the queue is done, the rows are
+// free.
 TRIAL("Occupied: what the queue works on, faint with its stage, left alone") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};

@@ -23,7 +23,6 @@
 #include "browse.hpp"
 #include "card.hpp"
 #include "folder.hpp"
-#include "view.hpp"
 #include "weighing.hpp"
 
 namespace twa {
@@ -80,6 +79,8 @@ struct TreePinned : tal::Event {
     tal::Path where;
 };
 
+struct EntriesCarried;
+
 class TreeCard : public Card, public Nameable {
 public:
     TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden = false);
@@ -129,6 +130,8 @@ public:
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
 
     void set_favourites(std::vector<tal::Path> given);
+
+    void deliver(const EntriesCarried& load, tal::Path into, tal::Spot screen, tal::Mods mods);
 
     void lead(FolderCard& follower);
 
@@ -230,11 +233,17 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const { return list_->row_at(screen); }
 
-    void aim(std::optional<std::size_t> row) { list_->aim(row); }
+    [[nodiscard]] Welcome welcome(const tal::Carried& load, tal::Spot screen) const override;
 
-    [[nodiscard]] std::optional<std::size_t> aimed() const { return list_->aimed(); }
+    void receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) override;
+
+    void aim(std::optional<std::size_t> row) override { list_->aim(row); }
+
+    [[nodiscard]] std::optional<std::size_t> aimed() const override { return list_->aimed(); }
 
 private:
+    [[nodiscard]] std::optional<tal::Path> under(const EntriesCarried& load, tal::Spot screen) const;
+
     void answer_key(tal::KeyEvent& what);
 
     void begin_naming(const NamingBegun& what);

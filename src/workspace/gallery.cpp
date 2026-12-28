@@ -1,4 +1,4 @@
-#include "gallery.hpp"
+#include "workspace/layouts.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -11,12 +11,7 @@
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
 
-#include "carried.hpp"
-#include "forms.hpp"
-#include "layouts.hpp"
-#include "said.hpp"
-
-namespace twa {
+namespace twa::workspace {
 
 namespace {
 
@@ -31,10 +26,10 @@ constexpr int across = 4;
 constexpr int gap_across = 2;
 constexpr int gap_down = 1;
 
-// What a cell of the lit tile says of `seat`: a new pane "+ empty" when that fits every new cell of
-// the tile (`roomy`), else "+"; a pane that stays its number; one taking in cards "1 ← 3 4".
-std::string said_of(const Seat& seat, bool roomy) {
-    if (!seat.pane) return roomy ? said::layouts::empty() : "+";
+// What a cell of the lit tile says of `seat`: a new pane `empty` ("+ empty" when that fits every
+// new cell of the tile, else "+"); a pane that stays its number; one taking in cards "1 ← 3 4".
+std::string said_of(const Seat& seat, const std::string& empty) {
+    if (!seat.pane) return empty;
 
     std::string made = std::to_string(*seat.pane + 1);
 
@@ -43,28 +38,6 @@ std::string said_of(const Seat& seat, bool roomy) {
     return made;
 }
 
-}
-
-// The name of the layout `id` as people read it ("Two side by side"); `id` itself for one twa does
-// not know.
-std::string named_layout(std::string_view id) {
-    if (id == "one") return said::layouts::names::one();
-
-    if (id == "cols2") return said::layouts::names::cols2();
-
-    if (id == "rows2") return said::layouts::names::rows2();
-
-    if (id == "left1") return said::layouts::names::left1();
-
-    if (id == "top1") return said::layouts::names::top1();
-
-    if (id == "cols3") return said::layouts::names::cols3();
-
-    if (id == "grid4") return said::layouts::names::grid4();
-
-    if (id == "left3") return said::layouts::names::left3();
-
-    return std::string{id};
 }
 
 // The gallery of the layouts `offered` (their ids, in order), in the class "gallery": a tile each,
@@ -76,13 +49,14 @@ std::string named_layout(std::string_view id) {
 // the one under the mouse, else the one Tab moved to, else the last): a pane that stays with its
 // number (the part "kept"), a new empty one, "+" where its cell is too narrow for more (the part
 // "new"), the one taking in the cards of the panes that go with their numbers after "←" (the part
-// "joins"). An id twa does not know is left out. The arrows move the cursor (up and down a row),
+// "joins"). An id of no layout is left out. The arrows move the cursor (up and down a row),
 // Tab the chosen cell, Enter or a click picks a tile (a click the cell under it), a digit from 1
 // picks that tile at once: `LayoutPicked` with its name and cell. The cursor starts on `current`.
 // With the name of a card `carried`, its chosen cell shows "◆" and the name under its words (the
 // part "carried"), and the card carried over the gallery lights the cell under it (the part
 // "aim"), the words by the pointer naming the layout and the cell; dropped on a cell, it picks it.
-Gallery::Gallery(std::vector<std::string> offered, std::string current, std::optional<std::string> carried) : current_(std::move(current)), carried_(std::move(carried)) {
+Gallery::Gallery(std::shared_ptr<const Words> words, std::vector<std::string> offered, std::string current, std::optional<std::string> carried)
+    : words_(std::move(words)), current_(std::move(current)), carried_(std::move(carried)) {
     add_class("gallery");
     set_focusable(true);
 
@@ -151,7 +125,7 @@ Gallery::Gallery(std::vector<std::string> offered, std::string current, std::opt
 
         what.accept(*this);
 
-        if (load != nullptr) load->set_aim(said::drag::seat(std::to_string(under->tile + 1), std::to_string(*under->cell + 1)), Aiming::target);
+        if (load != nullptr) load->set_aim(words_->to_cell(under->tile + 1, *under->cell + 1), Aiming::target);
     }));
 
     hooks_.add(on<tal::Dropped>([this](tal::Dropped&) {
@@ -238,10 +212,11 @@ void Gallery::paint(tal::Canvas& onto) const {
         const std::vector<tal::Area> areas = cells_of(which);
         const bool shown = which == lit();
         const std::vector<Seat> seats = seated(had_, areas.size(), chosen());
-        bool roomy = true;
+        std::string empty = words_->new_pane();
+        const int needed = tal::text::width(empty, rendering());
 
         for (std::size_t at_cell = 0; at_cell < areas.size(); ++at_cell)
-            if (!seats[at_cell].pane && tal::text::width(said::layouts::empty(), rendering()) > areas[at_cell].size.wide) roomy = false;
+            if (!seats[at_cell].pane && needed > areas[at_cell].size.wide) empty = "+";
 
         for (std::size_t at_cell = 0; at_cell < areas.size(); ++at_cell) {
             const tal::Area& area = areas[at_cell];
@@ -249,7 +224,7 @@ void Gallery::paint(tal::Canvas& onto) const {
             const bool landing = shown && carried_ && chosen() == at_cell;
             const std::string part = !shown ? "cell" : landing && aiming_ ? "aim" : !seat.pane ? "new" : seat.joined.empty() ? "kept" : "joins";
             const tal::Look look_of = look(part, states);
-            const std::string said = shown ? said_of(seat, roomy) : std::string{};
+            const std::string said = shown ? said_of(seat, empty) : std::string{};
             const int wide = tal::text::width(said, rendering());
             tal::Canvas inside = onto.within(area);
 
@@ -310,19 +285,19 @@ std::optional<Gallery::Pointed> Gallery::pointed_at(tal::Spot screen) const {
 
 // The window of the layouts, large as no other (in the class "layouts"), loose: the gallery of the
 // layouts `offered`, the cursor on `current`. A layout picked closes the window and is told on with
-// its cell (`LayoutPicked`); Esc, or a press outside it (which goes on to what lies beneath), closes
-// it. For a card `carried` (its name), the title asks where it should go, and a hint under the
-// gallery says how.
-LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, std::optional<std::string> carried)
-    : Window(carried ? said::layouts::placing(*carried) : said::layouts::title(), tal::Modal::loose) {
+// its cell (`LayoutPicked`); Esc, or a press outside it (which goes on to what lies beneath),
+// closes it. For a card `carried` (its name), the title asks where it should go, and a hint under
+// the gallery says how.
+LayoutsForm::LayoutsForm(std::shared_ptr<const Words> words, std::vector<std::string> offered, std::string current, std::optional<std::string> carried)
+    : Window(carried ? words->placing(*carried) : words->layouts(), tal::Modal::loose) {
     add_class("layouts");
 
     tal::Column& column = children().add<tal::Column>();
 
-    gallery_ = &column.children().add<Gallery>(std::move(offered), std::move(current), carried);
+    gallery_ = &column.children().add<Gallery>(words, std::move(offered), std::move(current), carried);
 
     if (carried) {
-        tal::Label& hint = column.children().add<tal::Label>(said::layouts::place_hint());
+        tal::Label& hint = column.children().add<tal::Label>(words->placing_hint());
 
         hint.add_class("hint");
         hint.elide = tal::Elide::end;
@@ -337,7 +312,14 @@ LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, 
     }));
 }
 
-// The focus goes to the gallery once the window is shown.
-void LayoutsForm::focus_first() { standing_ = standing(*this, *gallery_); }
+// The focus goes to the gallery once the window is first laid out; to be called right after it is
+// opened, whose layers give the focus to the first node that takes it.
+void LayoutsForm::focus_first() {
+    standing_ = on<tal::Arranged>([this, done = false](tal::Arranged&) mutable {
+        if (std::exchange(done, true)) return;
+
+        gallery_->focus();
+    });
+}
 
 }

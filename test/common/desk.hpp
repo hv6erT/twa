@@ -302,4 +302,8 @@ struct Desk {
 
 [[nodiscard]] bool spinner_first(std::string_view text);
 
+[[nodiscard]] std::string toward(const std::string& carried, const std::string& where);
+
+[[nodiscard]] std::string held(const std::string& said);
+
 }

@@ -10,7 +10,7 @@
 
 #include "said.hpp"
 #include "spinner.hpp"
-#include "view.hpp"
+#include "card.hpp"
 
 namespace twa {
 

@@ -22,7 +22,6 @@
 #include "card.hpp"
 #include "logfile.hpp"
 #include "operations.hpp"
-#include "view.hpp"
 
 namespace twa {
 

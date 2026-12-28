@@ -8,8 +8,8 @@
 #include "tal/key.hpp"
 #include "tal/text.hpp"
 
-#include "gallery.hpp"
-#include "layouts.hpp"
+#include "workspace/layouts.hpp"
+#include "panewords.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -534,7 +534,7 @@ void LayoutTiles::draw_tile(tal::Canvas& inside, std::size_t which, tal::States 
     const tal::Area room{{0, 0}, drawing};
     const tal::Look look_of = look(one.shown ? "cell" : "off", states);
 
-    for (const tal::Area& area : cells(layout_of(one.id)->shape, room)) {
+    for (const tal::Area& area : workspace::cells(workspace::layout_of(one.id)->shape, room)) {
         const int right = area.at.x + area.size.wide < drawing.wide ? 1 : 0;
         const int below = area.at.y + area.size.high < drawing.high ? 1 : 0;
         const tal::Area cell{area.at, {std::max(area.size.wide - right, 1), std::max(area.size.high - below, 1)}};

@@ -1,4 +1,4 @@
-#include "layouts.hpp"
+#include "workspace/layouts.hpp"
 
 #include <cmath>
 #include <numeric>
@@ -7,7 +7,7 @@
 
 #include "tal/layout.hpp"
 
-namespace twa {
+namespace twa::workspace {
 
 namespace {
 
@@ -112,7 +112,7 @@ std::size_t panes_of(const Shape& shape) {
 // The tree of splits of `shape` holding `panes` in order, one for each of its panes; another count
 // throws std::invalid_argument.
 std::shared_ptr<tal::Node> built(const Shape& shape, const std::vector<std::shared_ptr<tal::Node>>& panes) {
-    if (panes.size() != panes_of(shape)) throw std::invalid_argument{"twa::built: the panes do not fit the shape"};
+    if (panes.size() != panes_of(shape)) throw std::invalid_argument{"workspace::built: the panes do not fit the shape"};
 
     std::size_t next = 0;
     std::shared_ptr<tal::Node> made = grown(shape, panes, next);

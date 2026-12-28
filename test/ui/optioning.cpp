@@ -25,7 +25,8 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "operations.hpp"
-#include "gallery.hpp"
+#include "panewords.hpp"
+#include "workspace/layouts.hpp"
 #include "forms.hpp"
 #include "journal.hpp"
 #include "options.hpp"
@@ -1164,12 +1165,12 @@ std::vector<std::string> column_of(const twa::FolderCard& card, std::size_t colu
 
 }
 
-// The panes and cards: groups of choices, one of a group picked and others on and off; what twa brings
-// back at the start is one of them, kept in the settings. Hidden files go and come back in the
-// cards at once, by the choice and by the command; the columns follow, the size in bytes grouped,
-// the day of birth and the rights; a new card starts as chosen, in the order chosen; folders first
-// or among the files in the cards already open. The file keeps only what differs from the built-in
-// values.
+// The panes and cards: groups of choices, one of a group picked and others on and off; what twa
+// brings back at the start is one of them, kept in the settings. Hidden files go and come back in
+// the cards at once, by the choice and by the command; the columns follow, the size in bytes
+// grouped, the day of birth and the rights; a new card starts as chosen, in the order chosen;
+// folders first or among the files in the cards already open. The file keeps only what differs from
+// the built-in values.
 TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};

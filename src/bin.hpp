@@ -1,16 +1,15 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
-#include <string>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
-#include "tal/geometry.hpp"
-#include "tal/node.hpp"
 #include "tal/port.hpp"
+
+#include "workspace/workspace.hpp"
 
 namespace twa {
 
@@ -27,29 +26,19 @@ struct ReviewedThrown : tal::Event {
     std::size_t item;
 };
 
-class Bin : public tal::Node {
+class Bin : public workspace::Bin {
 public:
     enum class Takes { entries, reviewed };
 
     explicit Bin(Takes taking = Takes::entries);
 
-    [[nodiscard]] bool throwable(const tal::Carried* load) const;
-
-    void show_drop(const std::shared_ptr<tal::Carried>& load);
-
-    [[nodiscard]] std::shared_ptr<tal::Carried> carried() const { return load_.lock(); }
-
-    [[nodiscard]] std::string words() const;
-
 protected:
-    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+    [[nodiscard]] std::optional<workspace::Throwing> throwing(const tal::Carried& load) const override;
 
-    void paint(tal::Canvas& onto) const override;
+    void throw_away(const tal::Carried& load) override;
 
 private:
     Takes takes_;
-    std::weak_ptr<tal::Carried> load_;
-    tal::Hooks hooks_;
 };
 
 }

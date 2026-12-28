@@ -19,12 +19,11 @@
 #include "arrangement.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
-#include "layouts.hpp"
-#include "pane.hpp"
+#include "workspace/layouts.hpp"
+#include "workspace.hpp"
 #include "preview.hpp"
 #include "options.hpp"
 #include "said.hpp"
-#include "workspace.hpp"
 
 // The workspace: panes laid out as one of eight layouts, numbered in order, each holding its own
 // cards; the layout changed with the cards kept; cards added, closed, moved, picked and turned; the
@@ -113,22 +112,22 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
     for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
-    const auto pane_at = [](const std::vector<twa::Seat>& seats) {
+    const auto pane_at = [](const std::vector<twa::workspace::Seat>& seats) {
         std::vector<int> made;
 
-        for (const twa::Seat& one : seats) made.push_back(one.pane ? static_cast<int>(*one.pane) : -1);
+        for (const twa::workspace::Seat& one : seats) made.push_back(one.pane ? static_cast<int>(*one.pane) : -1);
 
         return made;
     };
 
-    SAME(pane_at(twa::seated(2, 4, 1)), (std::vector<int>{0, -1, 1, -1}));
-    SAME(pane_at(twa::seated(2, 4, std::nullopt)), (std::vector<int>{0, 1, -1, -1}));
-    SAME(pane_at(twa::seated(1, 3, 0)), (std::vector<int>{-1, 0, -1}));
-    SAME(pane_at(twa::seated(3, 3, 9)), (std::vector<int>{0, 1, 2}));
-    SAME(twa::seated(4, 2, 0)[0].joined, (std::vector<std::size_t>{2, 3}));
-    OUGHT(twa::seated(4, 2, 0)[1].joined.empty());
-    SAME(twa::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
-    OUGHT(twa::seated(3, 0, 0).empty());
+    SAME(pane_at(twa::workspace::seated(2, 4, 1)), (std::vector<int>{0, -1, 1, -1}));
+    SAME(pane_at(twa::workspace::seated(2, 4, std::nullopt)), (std::vector<int>{0, 1, -1, -1}));
+    SAME(pane_at(twa::workspace::seated(1, 3, 0)), (std::vector<int>{-1, 0, -1}));
+    SAME(pane_at(twa::workspace::seated(3, 3, 9)), (std::vector<int>{0, 1, 2}));
+    SAME(twa::workspace::seated(4, 2, 0)[0].joined, (std::vector<std::size_t>{2, 3}));
+    OUGHT(twa::workspace::seated(4, 2, 0)[1].joined.empty());
+    SAME(twa::workspace::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
+    OUGHT(twa::workspace::seated(3, 0, 0).empty());
 
     space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, "cols2");
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
@@ -181,10 +180,10 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
 
     SAME(space.layout(), std::string{"one"});
 
-    for (const twa::Layout& one : twa::layouts()) {
+    for (const twa::workspace::Layout& one : twa::workspace::layouts()) {
         space.lay(one.id, 7);
 
-        SAME(space.panes().size(), twa::panes_of(one.shape));
+        SAME(space.panes().size(), twa::workspace::panes_of(one.shape));
         SAME(space.layout(), one.id);
     }
 
@@ -384,7 +383,7 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
     OUGHT(space.move(*right.cards()[0], left, std::nullopt));
 
     SAME(piles(space), (std::vector<std::string>{"b,e,*c", ""}));
-    SAME(right.last_folder(), std::optional<tal::Path>{tal::Path{"/c"}});
+    SAME(space.last_folder(right), std::optional<tal::Path>{tal::Path{"/c"}});
     SAME(space.active(), &left);
 
     while (!left.cards().empty()) OUGHT(space.close(*left.cards()[0]));
@@ -392,7 +391,7 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
     scene.wait(0ms);
 
     SAME(piles(space), (std::vector<std::string>{"", ""}));
-    SAME(left.last_folder(), std::optional<tal::Path>{tal::Path{"/c"}});
+    SAME(space.last_folder(left), std::optional<tal::Path>{tal::Path{"/c"}});
     OUGHT(within(document.focused(), left));
     OUGHT(document.focused() != &left);
 
@@ -549,6 +548,14 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
     SAME(shared.decks[1].shown, std::size_t{2});
     SAME(shared.decks[1].cards[2]->title(), std::string{"c"});
     OUGHT(shared.decks[1].cards[2]->id() != std::string{"v93"});
+
+    // The second card of the pane beside is read before the card whose id comes next.
+    const twa::Arrangement twice = twa::arranged(tal::json::parsed(R"({"cards": [{"kind": "folder", "path": "/a", "id": "v1001"}, {"kind": "folder", "path": "/b", "id": "v1002"}],
+        "layout": "cols2", "panes": [0, 0], "active": 2})"), files, options);
+
+    SAME(twice.decks[1].cards.size(), std::size_t{2});
+    SAME(twice.decks[1].cards[1]->id(), std::string{"v1002"});
+    OUGHT(twice.decks[1].cards[0]->id() != std::string{"v1002"});
 
     const twa::Arrangement fewer = twa::arranged(tal::json::parsed(R"({"cards": [{"kind": "folder", "path": "/a"}, {"kind": "folder", "path": "/b"}], "layout": "cols2", "panes": [1]})"), files, options);
 

@@ -1,50 +1,41 @@
 #pragma once
 
-#include <cstddef>
-#include <map>
 #include <memory>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "tal/event.hpp"
 #include "tal/fs.hpp"
-#include "tal/geometry.hpp"
-#include "tal/json.hpp"
 #include "tal/node.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 
+#include "workspace/layouts.hpp"
+#include "workspace/workspace.hpp"
+
 #include "card.hpp"
 #include "carried.hpp"
 #include "folder.hpp"
-#include "pane.hpp"
 #include "weighing.hpp"
 
 namespace twa {
 
-enum class Side { left, right, up, down };
-
-struct CloseHeld : tal::Event {
-    explicit CloseHeld(Card& one) : card(one) {}
-
-    Card& card;
-};
-
-struct Delivered : tal::Event {
-    Delivered(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> carried, tal::Path into, tal::Spot screen, bool linked = false)
-        : files(std::move(given)), entries(std::move(carried)), folder(std::move(into)), at(screen), linking(linked) {}
-
-    tal::Port<tal::fs::Files> files;
-    std::vector<tal::fs::Entry> entries;
-    tal::Path folder;
-    tal::Spot at;
-    bool linking;
-};
-
-struct Shown : tal::Event {};
+using workspace::CardAsked;
+using workspace::CardLifted;
+using workspace::CardMenuAsked;
+using workspace::CardPicked;
+using workspace::CloseHeld;
+using workspace::Gallery;
+using workspace::LayoutAsked;
+using workspace::LayoutPicked;
+using workspace::LayoutsBar;
+using workspace::LayoutsForm;
+using workspace::OpenAsked;
+using workspace::Pane;
+using workspace::PaneChosen;
+using workspace::Shown;
+using workspace::Side;
+using workspace::Target;
 
 struct Choice {
     enum class Kind { open, card, move };
@@ -59,57 +50,25 @@ struct Choice {
     tal::fs::Entry entry;
 };
 
-struct PaneChosen : tal::Event {
-    PaneChosen(Choice made, Pane& into, bool fresh) : choice(std::move(made)), pane(into), anew(fresh) {}
+struct EntryChoice : workspace::Choice {
+    explicit EntryChoice(twa::Choice made) : opening(std::move(made)) {}
 
-    Choice choice;
-    Pane& pane;
-    bool anew;
+    [[nodiscard]] Target offered(const Pane& pane, bool active) const override;
+
+    twa::Choice opening;
 };
 
-class Workspace : public tal::Node {
+class Workspace : public workspace::Workspace {
 public:
     Workspace();
 
-    void hold(std::vector<Deck> decks, std::string_view layout, std::vector<double> parts = {});
+    using workspace::Workspace::choose;
 
-    [[nodiscard]] std::vector<Card*> cards() const;
+    void choose(Choice one);
 
-    Card& add(std::shared_ptr<Card> card, Pane& into);
+    [[nodiscard]] std::optional<Choice::Kind> chosen_kind() const;
 
-    bool close(Card& card, bool anyway = false);
-
-    bool move(Card& card, Pane& into, std::optional<std::size_t> slot);
-
-    bool replace(Card& card, std::shared_ptr<Card> made);
-
-    void pick(Card& card);
-
-    void cycle(bool back);
-
-    void lay(std::string_view layout, std::optional<std::size_t> chosen = std::nullopt);
-
-    [[nodiscard]] const std::string& layout() const { return layout_; }
-
-    [[nodiscard]] std::vector<Pane*> panes() const;
-
-    [[nodiscard]] Pane* active() const;
-
-    void activate(Pane& pane);
-
-    void reword();
-
-    bool focus(std::size_t number);
-
-    bool focus(Side side);
-
-    void activate_next(bool back);
-
-    [[nodiscard]] std::vector<Pane*> recent() const;
-
-    [[nodiscard]] Pane* pane_of(const Card& one) const;
-
-    void point_arrows();
+    [[nodiscard]] std::optional<tal::Path> last_folder(const Pane& pane) const;
 
     [[nodiscard]] Habits& habits() const { return *habits_; }
 
@@ -133,90 +92,18 @@ public:
 
     void set_trash(std::shared_ptr<SystemTrash> one);
 
-    void choose(Choice one);
-
-    [[nodiscard]] bool choosing() const { return choice_.has_value(); }
-
-    [[nodiscard]] std::optional<Choice::Kind> chosen_kind() const;
-
-    bool choose_pane(Pane& pane, bool anew = false);
-
-    void give_up_choice();
-
-    void clear_aims();
-
-    void set_hints(std::vector<std::string> lines);
-
-    [[nodiscard]] tal::json::Value saved() const;
-
 private:
-    struct Landing {
-        std::size_t row = 0;
-        tal::Path folder;
-        bool fits = false;
-    };
-
-    struct Spring {
+    struct Left {
         std::weak_ptr<tal::Node> pane;
-        std::size_t row = 0;
-        std::optional<std::size_t> card;
-        int ticks = 0;
-        tal::Timer timer;
+        tal::Path folder;
     };
-
-    void place(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
 
     void give_habits();
 
-    void listen_to(Pane& pane);
+    void give_habits_to(Card& card) const;
 
-    template <typename... E>
-    void relay(tal::Hooks& hooks, Pane& pane);
+    void keep_last_folder(Pane& pane, const Card& last);
 
-    void renumber();
-
-    void take_drop(Pane& onto, const tal::Dropped& what);
-
-    void lift(Card& card);
-
-    std::shared_ptr<Card> take_out(Pane& pane, Card& card);
-
-    void land();
-
-    void light(const Pane* pane);
-
-    [[nodiscard]] bool receives(Pane& pane, const EntriesCarried& entries) const;
-
-    [[nodiscard]] std::optional<Landing> landing(Pane& pane, const EntriesCarried& entries, tal::Spot screen) const;
-
-    void touch(Pane& pane);
-
-    void follow_spring(Pane* pane, const std::optional<Landing>& landed);
-
-    void follow_card_spring(Pane& pane, std::size_t card);
-
-    void begin_spring(Pane& pane);
-
-    void end_spring();
-
-    [[nodiscard]] static std::optional<std::size_t> shown_place(const Pane& pane);
-
-    [[nodiscard]] std::optional<std::size_t> strip_landing(const Pane& pane, const EntriesCarried& entries, tal::Spot screen) const;
-
-    void tick(tal::Timer& self);
-
-    [[nodiscard]] tal::Area located(const tal::Node& one) const;
-
-    void veil();
-
-    void tell_shown();
-
-    std::string layout_;
-    std::weak_ptr<tal::Node> active_;
-    std::weak_ptr<tal::Node> focusing_;
-    std::map<const Pane*, tal::Hooks> heard_;
-    tal::Spot over_;
-    std::vector<std::weak_ptr<tal::Node>> recent_;
     std::shared_ptr<Habits> habits_ = std::make_shared<Habits>();
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::shared_ptr<Visits> visits_ = std::make_shared<Visits>();
@@ -224,10 +111,8 @@ private:
     std::shared_ptr<SystemTrash> trash_;
     std::shared_ptr<Weights> weights_ = std::make_shared<Weights>();
     std::vector<tal::Path> favourites_;
-    std::optional<Choice> choice_;
-    std::vector<std::string> hints_;
-    std::optional<Spring> spring_;
-    tal::Hooks hooks_;
+    std::vector<Left> left_;
+    tal::Hooks heard_;
 };
 
 }

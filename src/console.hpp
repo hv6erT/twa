@@ -15,7 +15,6 @@
 #include "tal/terminal.hpp"
 
 #include "card.hpp"
-#include "view.hpp"
 
 namespace twa {
 

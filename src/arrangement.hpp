@@ -11,20 +11,15 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 
+#include "workspace/workspace.hpp"
+
 #include "card.hpp"
 #include "options.hpp"
 
 namespace twa {
 
-struct Arrangement {
-    std::vector<Deck> decks;
-    std::string layout;
-    std::size_t active = 1;
-    std::vector<double> parts;
-    bool newer = false;
-};
-
-inline constexpr std::int64_t layout_version = 1;
+using workspace::Arrangement;
+using workspace::layout_version;
 
 [[nodiscard]] std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options);
 

@@ -40,7 +40,7 @@
 #include "imdbsource.hpp"
 #include "going.hpp"
 #include "tidying.hpp"
-#include "gallery.hpp"
+#include "workspace/layouts.hpp"
 #include "info.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
@@ -63,7 +63,6 @@
 #include "sources.hpp"
 #include "translations.hpp"
 #include "tree.hpp"
-#include "topbar.hpp"
 #include "workspace.hpp"
 
 namespace twa {
@@ -499,7 +498,7 @@ private:
     std::optional<std::uint64_t> crew_size_;
     std::optional<std::uint64_t> names_size_;
     std::weak_ptr<Operation> imdb_fetch_;
-    TopBar* top_ = nullptr;
+    LayoutsBar* top_ = nullptr;
     tal::MenuBar* menubar_ = nullptr;
     tal::Label* menu_key_ = nullptr;
     std::unique_ptr<MainMenu> menu_;

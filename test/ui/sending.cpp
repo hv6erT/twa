@@ -269,7 +269,7 @@ TRIAL("Sending: Copy to and Move to in the line of the card") {
     SAME(shown.outcome("A").text, std::string{});
     OUGHT(scene.where(said::column()).has_value());
     OUGHT(scene.where(said::aimed()).has_value());
-    OUGHT(space.panes()[1]->sent_here() && !space.panes()[2]->sent_here());
+    OUGHT(!space.panes()[1]->note().empty() && space.panes()[2]->note().empty());
     OUGHT(shown.view().status().find(said::clashes(1, "1")) != std::string::npos);
 
     scene.wait(1s);
@@ -278,7 +278,7 @@ TRIAL("Sending: Copy to and Move to in the line of the card") {
 
     SAME(*shown.view().target_field()->text, std::string{"/home/B"});
     OUGHT(space.active() == space.panes()[0]);
-    OUGHT(!space.panes()[1]->sent_here() && space.panes()[2]->sent_here());
+    OUGHT(space.panes()[1]->note().empty() && !space.panes()[2]->note().empty());
     SAME(shown.outcome("b.txt").text, said::fresh());
 
     shown.press(Key{Code::down});
@@ -292,7 +292,7 @@ TRIAL("Sending: Copy to and Move to in the line of the card") {
     shown.press(Key{Code::enter});
 
     OUGHT(shown.view().target_field() == nullptr);
-    OUGHT(!space.panes()[1]->sent_here());
+    OUGHT(space.panes()[1]->note().empty());
     SAME(held(desk, "/home/A/c.txt"), std::string{"none"});
 
     shown.press(Key{static_cast<char32_t>(twa::said::forms::answers::replace::key())});

@@ -520,8 +520,8 @@ private:
 
 // The look: the skins as thumbnails (`SkinTiles`) with a bar beside them where they do not all fit,
 // then the icons: Unicode or letters only. The cursor on a skin shows it on the whole screen on
-// trial (`Options::try_skin`); Enter, Space or a click chooses it. Leaving the thumbnails gives up the
-// trial, the cursor back on the skin chosen.
+// trial (`Options::try_skin`); Enter, Space or a click chooses it. Leaving the thumbnails gives up
+// the trial, the cursor back on the skin chosen.
 class OptionsView::Look : public Part {
 public:
     explicit Look(OptionsCard& card) : Part(card, false) {
@@ -819,7 +819,8 @@ private:
     // `name` and `hint` joined, or `name` alone.
     static std::string joined(std::string name, const std::string& hint) { return hint.empty() ? name : name + " · " + hint; }
 
-    // The groups of the panes and cards; that of links only where the system makes more than one kind.
+    // The groups of the panes and cards; that of links only where the system makes more than one
+    // kind.
     void add_panes() {
         OptionGroup& restored = group(said::options::choices::restored());
 
@@ -1168,9 +1169,9 @@ private:
 };
 
 // The opening: the editor F4 opens files in (its program, the system's editor when none: Enter asks
-// for one in the window of the folders through `OptionAsked`, Del takes it away; and whether it runs
-// in a console card), then the rules "always open with" (extension and program), or that there are
-// none and how they come about. Enter or a double click asks for another program for the rule
+// for one in the window of the folders through `OptionAsked`, Del takes it away; and whether it
+// runs in a console card), then the rules "always open with" (extension and program), or that there
+// are none and how they come about. Enter or a double click asks for another program for the rule
 // (`OptionAsked`), Del takes it away. The table fills the room, a bar beside it.
 class OptionsView::Opening : public Part {
 public:
@@ -1229,8 +1230,8 @@ public:
         }));
     }
 
-    // The editor's lines, then the rows as the rules stand, by extension; with none, a row that says
-    // how a rule comes about.
+    // The editor's lines, then the rows as the rules stand, by extension; with none, a row that
+    // says how a rule comes about.
     void refresh() override {
         const Editor editor = options().editor();
 
@@ -1445,8 +1446,8 @@ private:
     }
 
     // Writes to the library shown what `writing` writes on the files it is given; whether it did.
-    // Refused for want of rights, it asks for those of an administrator (`Card::ask_rights`) and
-    // writes with them; what fails stays in the note.
+    // Refused for want of rights, it asks for those of an administrator (`LendingCard::ask_rights`)
+    // and writes with them; what fails stays in the note.
     template <typename Writing>
     [[nodiscard]] tal::Task<bool> keep(Writing writing) {
         std::optional<tal::Trouble> met;
@@ -1720,8 +1721,8 @@ private:
     tal::Scope keys_;
 };
 
-// The sieve of the libraries (`Options::vetting`): the endings that go in, the junk and the blocked,
-// each a field of endings parted by commas in a group, kept on Enter or on leaving it
+// The sieve of the libraries (`Options::vetting`): the endings that go in, the junk and the
+// blocked, each a field of endings parted by commas in a group, kept on Enter or on leaving it
 // (`endings_of`), with what the sieve judges beyond the endings said under them.
 class OptionsView::Sieve : public Part {
 public:
@@ -1812,9 +1813,10 @@ private:
 // The view of the options, in the class "options": on the left the field that looks for a part
 // (Ctrl+F) and the tree of the parts in their groups, the card's part current; a line; on the right
 // the part chosen under its icon, its name and what it is for, and the line of its keys at the
-// bottom. ↑ and ↓ on the tree choose a part (past the names of the groups), Enter or → goes into it,
-// a letter goes to the field; ← (outside a field and a value) or Esc in the part comes back. Below
-// `narrow_below` columns the tree shows the icons alone. The part follows the card's (`Restated`).
+// bottom. ↑ and ↓ on the tree choose a part (past the names of the groups), Enter or → goes into
+// it, a letter goes to the field; ← (outside a field and a value) or Esc in the part comes back.
+// Below `narrow_below` columns the tree shows the icons alone. The part follows the card's
+// (`Restated`).
 OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     add_class("options");
 

@@ -2729,8 +2729,6 @@
     "close": "Close the card"
   },
   "drag": {
-    "toward": "{} → {}",
-    "held": "{} ⧗",
     "sized": "{} ({})",
     "trash": "trash",
     "closing": "closing",

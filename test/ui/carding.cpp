@@ -19,12 +19,11 @@
 #include "carried.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
-#include "gallery.hpp"
-#include "layouts.hpp"
-#include "pane.hpp"
+#include "workspace/layouts.hpp"
+#include "panewords.hpp"
+#include "workspace.hpp"
 #include "queue.hpp"
 #include "said.hpp"
-#include "workspace.hpp"
 
 // The parts of the cards and the layouts: a card carried telling how it landed, the shapes of the
 // layouts and their cells, a pane's strip of cards (its pieces, scrolling, clicks, the gap a card
@@ -117,7 +116,7 @@ struct Stripped {
 // not; without a pane, or once it is gone, it tells nobody.
 TRIAL("CardCarried: the end of the carrying told") {
     int ended = 0;
-    auto pane = std::make_shared<Pane>();
+    auto pane = std::make_shared<Pane>(twa::pane_words());
     const tal::Hook heard = pane->on<twa::CardLanded>([&ended](twa::CardLanded&) { ++ended; });
     twa::CardCarried told{std::weak_ptr<Card>{}, pane};
     twa::CardCarried silent{std::weak_ptr<Card>{}, std::weak_ptr<Pane>{}};
@@ -141,20 +140,20 @@ TRIAL("CardCarried: the end of the carrying told") {
 TRIAL("Layouts: shapes, cells and trees") {
     std::vector<std::size_t> counts;
 
-    for (const twa::Layout& one : twa::layouts()) counts.push_back(twa::panes_of(one.shape));
+    for (const twa::workspace::Layout& one : twa::workspace::layouts()) counts.push_back(twa::workspace::panes_of(one.shape));
 
     SAME(counts, (std::vector<std::size_t>{1, 2, 2, 3, 3, 3, 4, 4}));
-    OUGHT(twa::layout_of("nine") == nullptr);
-    SAME(twa::layout_of("grid4")->id, std::string{"grid4"});
+    OUGHT(twa::workspace::layout_of("nine") == nullptr);
+    SAME(twa::workspace::layout_of("grid4")->id, std::string{"grid4"});
 
-    const std::vector<tal::Area> top = twa::cells(twa::layout_of("top1")->shape, tal::Area{{2, 1}, {21, 11}});
+    const std::vector<tal::Area> top = twa::workspace::cells(twa::workspace::layout_of("top1")->shape, tal::Area{{2, 1}, {21, 11}});
 
     SAME(top.size(), std::size_t{3});
     OUGHT(top[0] == (tal::Area{{2, 1}, {21, 7}}));
     OUGHT(top[1] == (tal::Area{{2, 8}, {11, 4}}));
     OUGHT(top[2] == (tal::Area{{13, 8}, {10, 4}}));
 
-    const std::vector<tal::Area> three = twa::cells(twa::layout_of("cols3")->shape, tal::Area{{0, 0}, {10, 5}});
+    const std::vector<tal::Area> three = twa::workspace::cells(twa::workspace::layout_of("cols3")->shape, tal::Area{{0, 0}, {10, 5}});
 
     OUGHT(three[0] == (tal::Area{{0, 0}, {3, 5}}));
     OUGHT(three[1] == (tal::Area{{3, 0}, {4, 5}}));
@@ -162,17 +161,17 @@ TRIAL("Layouts: shapes, cells and trees") {
 
     std::vector<std::shared_ptr<tal::Node>> panes;
 
-    for (int one = 0; one < 3; ++one) panes.push_back(std::make_shared<Pane>());
+    for (int one = 0; one < 3; ++one) panes.push_back(std::make_shared<Pane>(twa::pane_words()));
 
-    const std::shared_ptr<tal::Node> tree = twa::built(twa::layout_of("left1")->shape, panes);
+    const std::shared_ptr<tal::Node> tree = twa::workspace::built(twa::workspace::layout_of("left1")->shape, panes);
     auto& split = dynamic_cast<tal::Split&>(*tree);
 
     SAME(&*split.children().begin(), panes[0].get());
     SAME(split.part(*panes[0]), 1.0);
     SAME(panes[2]->parent(), panes[1]->parent());
 
-    THREW((void)twa::built(twa::layout_of("one")->shape, panes));
-    THREW((void)twa::built(twa::layout_of("grid4")->shape, panes));
+    THREW((void)twa::workspace::built(twa::workspace::layout_of("one")->shape, panes));
+    THREW((void)twa::workspace::built(twa::workspace::layout_of("grid4")->shape, panes));
     SAME(twa::named_layout("cols2"), twa::said::layouts::names::cols2());
     SAME(twa::named_layout("nine"), std::string{"nine"});
 }
@@ -192,7 +191,7 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     desk.make_folder("/a-folder-with-a-rather-long-name");
     desk.make_folder("/b");
 
-    Pane& pane = document.children().add<Pane>();
+    Pane& pane = document.children().add<Pane>(twa::pane_words());
     const std::shared_ptr<Card> folder = folder_of(desk, "/b");
     const auto queue = std::make_shared<twa::QueueCard>(std::make_shared<twa::Operations>());
 
@@ -258,7 +257,7 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     pane.hold(twa::Deck{});
     THREW(pane.hold(twa::Deck{{nullptr}}));
 
-    Pane& bare = document.children().add<Pane>();
+    Pane& bare = document.children().add<Pane>(twa::pane_words());
 
     OUGHT(bare.card() == nullptr);
     OUGHT(bare.view() == nullptr);
@@ -280,7 +279,7 @@ TRIAL("Pane: cards past the room of its strip") {
         cards.push_back(folder_of(desk, one));
     }
 
-    Pane& pane = document.children().add<Pane>();
+    Pane& pane = document.children().add<Pane>(twa::pane_words());
 
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     pane.set_number(1);
@@ -374,7 +373,7 @@ TRIAL("Pane: the strip scrolls a card past the last") {
         cards.push_back(folder_of(desk, where.c_str()));
     }
 
-    Pane& pane = document.children().add<Pane>();
+    Pane& pane = document.children().add<Pane>(twa::pane_words());
 
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     pane.set_number(1);
@@ -446,7 +445,7 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     scene.wait(0ms);
 
     OUGHT(here.right().cards().empty());
-    SAME(here.right().last_folder(), std::optional<Path>{Path{"/d"}});
+    SAME(here.space->last_folder(here.right()), std::optional<Path>{Path{"/d"}});
     OUGHT(scene.row(0).find(" d ") == std::string::npos);
 
     (void)space.add(folder_of(desk, "/d"), here.right());
@@ -559,7 +558,7 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     SAME(titles(here.left()), (std::vector<std::string>{"b", "d", "a"}));
     OUGHT(here.right().cards().empty());
     OUGHT(here.right().card() == nullptr && here.right().view() == nullptr);
-    SAME(here.right().last_folder(), std::optional<Path>{Path{"/a"}});
+    SAME(here.space->last_folder(here.right()), std::optional<Path>{Path{"/a"}});
     SAME(space.active(), &here.left());
     OUGHT(scene.row(0).find(" a ") < scene.row(0).find("┌2"));
     OUGHT(column_of(scene, 5, twa::said::panes::open()) > 40);
@@ -613,7 +612,7 @@ TRIAL("Workspace: a card carried to a pane") {
     OUGHT(document.carried() != nullptr);
 
     if (document.carried() != nullptr) {
-        SAME(document.carried()->said(), twa::said::drag::toward(b->title(), twa::said::drag::pane("2")));
+        SAME(document.carried()->said(), twa::trial::toward(b->title(), twa::said::drag::pane("2")));
         SAME(document.carried()->tone(), std::string{"target"});
     }
 
@@ -643,8 +642,8 @@ TRIAL("Workspace: a card carried to a pane") {
     SAME(space.panes()[0]->card(), a.get());
 }
 
-// Entries carried over a card of a strip that is not shown, a folder card that takes them, are taken
-// there, the words by the pointer naming its folder: dropped at once, they go into it
+// Entries carried over a card of a strip that is not shown, a folder card that takes them, are
+// taken there, the words by the pointer naming its folder: dropped at once, they go into it
 // (`Delivered`); held there, the card fills from the left (⧗ by the pointer) and after 800 ms the
 // pane shows it, the load still carried. Over the card shown, the pane takes them as ever.
 TRIAL("Workspace: entries carried over a card of a strip") {
@@ -690,7 +689,7 @@ TRIAL("Workspace: entries carried over a card of a strip") {
     document.mouse(Press::move, MouseButton::left, *tab);
     scene.wait(0ms);
 
-    SAME(document.carried()->said(), twa::said::drag::toward("x.txt", "b"));
+    SAME(document.carried()->said(), twa::trial::toward("x.txt", "b"));
     SAME(document.carried()->tone(), std::string{"target"});
 
     document.mouse(Press::up, MouseButton::left, *tab);
@@ -704,7 +703,7 @@ TRIAL("Workspace: entries carried over a card of a strip") {
 
     for (int step = 0; step < 3; ++step) scene.wait(100ms);
 
-    SAME(document.carried()->said(), twa::said::drag::held(twa::said::drag::toward("x.txt", "b")));
+    SAME(document.carried()->said(), twa::trial::held(twa::trial::toward("x.txt", "b")));
     OUGHT(left.spring().has_value() && left.spring()->card == 1);
 
     for (int step = 0; step < 5; ++step) scene.wait(100ms);
@@ -712,7 +711,7 @@ TRIAL("Workspace: entries carried over a card of a strip") {
     SAME(left.card(), b.get());
     OUGHT(!left.spring());
     OUGHT(document.carried() != nullptr);
-    SAME(document.carried()->said(), twa::said::drag::toward("x.txt", "b"));
+    SAME(document.carried()->said(), twa::trial::toward("x.txt", "b"));
 
     scene.press(Key{Code::escape});
 
@@ -817,9 +816,9 @@ TRIAL("Gallery: the cursor, the keys and the mouse") {
     Document document{scene.time()};
     std::vector<std::string> all;
 
-    for (const twa::Layout& one : twa::layouts()) all.push_back(one.id);
+    for (const twa::workspace::Layout& one : twa::workspace::layouts()) all.push_back(one.id);
 
-    twa::Gallery& gallery = document.children().add<twa::Gallery>(all, "rows2");
+    twa::Gallery& gallery = document.children().add<twa::Gallery>(twa::pane_words(), all, "rows2");
     std::vector<std::string> picked;
     const tal::Hook hook = gallery.on<twa::LayoutPicked>([&picked](twa::LayoutPicked& what) { picked.push_back(what.layout); });
 
@@ -868,7 +867,7 @@ TRIAL("Gallery: the cursor, the keys and the mouse") {
     SAME(picked, (std::vector<std::string>{"one", "top1", "cols2"}));
     SAME(*gallery.at, std::size_t{1});
 
-    twa::Gallery& some = document.children().add<twa::Gallery>(std::vector<std::string>{"grid4", "nine", "one", "grid4"}, "one");
+    twa::Gallery& some = document.children().add<twa::Gallery>(twa::pane_words(), std::vector<std::string>{"grid4", "nine", "one", "grid4"}, "one");
 
     SAME(some.offered(), (std::vector<std::string>{"grid4", "one"}));
     SAME(*some.at, std::size_t{1});

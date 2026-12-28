@@ -16,11 +16,10 @@
 #include "tal/task.hpp"
 #include "tal/trouble.hpp"
 
+#include "card.hpp"
 #include "computer.hpp"
 
 namespace twa {
-
-class Card;
 
 enum class Login { twa, system };
 

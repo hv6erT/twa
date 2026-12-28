@@ -15,7 +15,7 @@
 #include "tal/task.hpp"
 
 #include "following.hpp"
-#include "view.hpp"
+#include "card.hpp"
 
 namespace twa {
 

@@ -1,4 +1,4 @@
-#include "pane.hpp"
+#include "workspace/workspace.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -11,19 +11,7 @@
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
 
-#include "album.hpp"
-#include "historycard.hpp"
-#include "carried.hpp"
-#include "filter.hpp"
-#include "info.hpp"
-#include "bookcard.hpp"
-#include "properties.hpp"
-#include "said.hpp"
-#include "about.hpp"
-#include "tidying.hpp"
-#include "tree.hpp"
-
-namespace twa {
+namespace twa::workspace {
 
 namespace {
 
@@ -95,17 +83,17 @@ protected:
 // click on a card tells `CardPicked`, the middle button `CloseAsked`, the right one
 // `CardMenuAsked`, a click on "+" `CardAsked`, one on "‹" or "›" and the wheel scroll. A card
 // pressed and moved more than a cell away is carried (`CardLifted`, then `CardLanded` once it
-// lands), the pane's only one too; entries carried off one of its cards landing are told on as
-// `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
-// `OpenAsked`, with `hints` under it (the part "hint"). Over the view the veil of a choice of panes
-// (`set_target`); what is dropped on it is told on as dropped on the pane. Along the rows of a view
-// that scrolls a list (`View::scroller`), the right edge holds the bar: its thumb (the glyph
-// "pane.thumb", in the part "thumb") as `tal::thumb_of` reckons it; a press above or below the
-// thumb moves the list a window, the thumb pressed and moved drags it, the wheel turns it. While
-// something carried makes the list move (`set_leaning`), "pane.up" over the bar or "pane.down"
-// under it (the part "lean"). While carried entries wait over a card of the strip (`set_spring`),
-// the card fills from the left (the part "spring").
-Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
+// lands), the pane's only one too; what its cards tell is told on (`listen`). A pane without cards
+// shows "Open a card" in the middle, a button that tells `OpenAsked`, with `hints` under it (the
+// part "hint"). Over the view the veil of a choice of panes (`set_target`); what is dropped on it
+// is told on as dropped on the pane. Along the rows of a view that scrolls a list
+// (`View::scroller`), the right edge holds the bar: its thumb (the glyph "pane.thumb", in the part
+// "thumb") as `tal::thumb_of` reckons it; a press above or below the thumb moves the list a window,
+// the thumb pressed and moved drags it, the wheel turns it. While something carried makes the list
+// move (`set_leaning`), "pane.up" over the bar or "pane.down" under it (the part "lean"). While
+// something carried waits over a card of the strip (`set_spring`), the card fills from the left
+// (the part "spring").
+Pane::Pane(std::shared_ptr<const Words> words) : words_(std::move(words)), open_(std::make_shared<tal::Action>(words_->open_card())) {
     add_class("pane");
     set_share(tal::Share{1, 0});
     opener_ = &children().add<tal::Button>(open_);
@@ -130,7 +118,7 @@ Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
 // empty) in place of those it held, showing the one numbered `shown` (the last for a number past
 // them).
 void Pane::hold(Deck deck) {
-    if (std::find(deck.cards.begin(), deck.cards.end(), nullptr) != deck.cards.end()) throw std::invalid_argument{"twa::Pane::hold: a card missing"};
+    if (std::find(deck.cards.begin(), deck.cards.end(), nullptr) != deck.cards.end()) throw std::invalid_argument{"workspace::Pane::hold: a card missing"};
 
     cards_ = std::move(deck.cards);
     shown_ = cards_.empty() ? 0 : std::min(deck.shown, cards_.size() - 1);
@@ -217,7 +205,7 @@ void Pane::focus_in() {
 // The pane in the language spoken now: "Open a card", the titles on the strip, and the view of the
 // card shown made again from the card, which keeps its state.
 void Pane::reword() {
-    open_->set_text(said::panes::open());
+    open_->set_text(words_->open_card());
 
     if (view_ != nullptr) {
         (void)children().remove(*view_);
@@ -227,9 +215,6 @@ void Pane::reword() {
 
     relayout();
 }
-
-// Remembers `one` as the folder the last card of the pane showed, which "Open a card" starts from.
-void Pane::set_last_folder(tal::Path one) { last_folder_ = std::move(one); }
 
 // Writes the pane's number `one` in its top edge.
 void Pane::set_number(std::size_t one) {
@@ -251,16 +236,15 @@ void Pane::set_target(std::optional<Target> one) {
     relayout();
 }
 
-// Whether the pane takes entries carried over it (to copy or move them to its folder).
+// Whether the view of the pane as a whole takes what is carried over it (`View::welcome`).
 void Pane::set_receiving(bool on) { receiving_ = on; }
 
-// What is said at the end of the strip (in the part "aimed") when the folder the pane shows is the
-// target of a sending by the line of a card elsewhere, or what that card compares its folder with;
-// nothing when it is neither.
-void Pane::set_sent_here(std::string said) {
-    if (sent_here_ == said) return;
+// What is said at the end of the strip (in the part "aimed") of what the program has to do with the
+// pane, as that it is the target of something under way elsewhere; nothing for none.
+void Pane::set_note(std::string said) {
+    if (note_ == said) return;
 
-    sent_here_ = std::move(said);
+    note_ = std::move(said);
     repaint();
 }
 
@@ -273,7 +257,7 @@ void Pane::set_leaning(std::optional<bool> down) {
     repaint();
 }
 
-// How far the wait over a card of the strip has gone, 0 to 1, entries carried over it (the card
+// How far the wait over a card of the strip has gone, 0 to 1, something carried over it (the card
 // filled that far from the left in the part "spring"); none for no wait.
 void Pane::set_spring(std::optional<Spring> one) {
     if (one == spring_) return;
@@ -450,9 +434,9 @@ void Pane::outline(tal::Canvas& box) const {
         }
     }
 
-    // The target of a sending by the line of a card in another pane: said at the end of the strip.
-    if (!sent_here_.empty()) {
-        const std::string said = " " + sent_here_ + " ";
+    // The note of the pane at the end of the strip, where there is room for it.
+    if (!note_.empty()) {
+        const std::string said = " " + note_ + " ";
         const int needed = tal::text::width(said, rendering());
 
         if (wide > needed + 4) (void)box.put({wide - 1 - needed, 0}, said, look("aimed"));
@@ -640,26 +624,8 @@ void Pane::set_view() {
 }
 
 // Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
-// entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
-// filter given, an option asked to be changed, an operation of the queue asked about, changes of
-// properties asked to be saved, saved, a link given for an item, their files asked to be checked
-// and their checks looked up, their releases and their reports asked for, the card or the trash of
-// a side of a comparison asked for, their values asked for, a place of a tree opened or pinned, a
-// licence, a place of the network and the window "Go to" asked for are told on, and so are a
-// tidying done, a title, a login and a place forgotten asked for, and what goes to the journal
-// (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`, `Filtered`, `OptionAsked`, `TaskAsked`,
-// `SaveAsked`, `LinkGiven`, `CheckAsked`, `ChecksAsked`, `ReleasesAsked`, `ReportAsked`,
-// `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`, `TreeOpened`, `TreePinned`,
-// `AboutAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`, `LoginAsked`, `PlaceForgetAsked`,
-// `Journaled`, `RevertAsked`, `ReturnAsked`), tags of a book asked to be written (`TaggingAsked`),
-// entries of the trash asked to be given back and the
-// trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), entries of an archive asked to be
-// unpacked (`UnpackAsked`), the password of an archive asked for (`PasswordAsked`), a card that
-// follows asking for one of another kind (`RefitAsked`), and the line of a sending changed, given
-// or asking for the window of the folders or of a password (`SendingChanged`, `SendingGiven`,
-// `TargetBrowseAsked`, `LockAsked`), or that of a renaming changed or given (`RenamingChanged`,
-// `RenamingGiven`), and the rights of an administrator for a writing of the card itself
-// (`RightsAsked`).
+// everything a card tells (`Told`) is told on as the pane's own, and then as `Told` for the
+// workspace, which tells it on too. The pane may go for it, and stays until all have heard.
 void Pane::listen() {
     heard_.clear();
 
@@ -668,46 +634,15 @@ void Pane::listen() {
             reveal_ = true;
             relayout();
         }));
-        heard_.push_back(one->on<EntriesLanded>([this](EntriesLanded& what) { notify(what); }));
-        heard_.push_back(one->on<CloseAsked>([this](CloseAsked& what) { notify(what); }));
-        heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notify(what); }));
-        heard_.push_back(one->on<Filtered>([this](Filtered& what) { notify(what); }));
-        heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notify(what); }));
-        heard_.push_back(one->on<TaskAsked>([this](TaskAsked& what) { notify(what); }));
-        heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notify(what); }));
-        heard_.push_back(one->on<LinkGiven>([this](LinkGiven& what) { notify(what); }));
-        heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notify(what); }));
-        heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notify(what); }));
-        heard_.push_back(one->on<ReleasesAsked>([this](ReleasesAsked& what) { notify(what); }));
-        heard_.push_back(one->on<ReportAsked>([this](ReportAsked& what) { notify(what); }));
-        heard_.push_back(one->on<SideShowAsked>([this](SideShowAsked& what) { notify(what); }));
-        heard_.push_back(one->on<SideTrashAsked>([this](SideTrashAsked& what) { notify(what); }));
-        heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notify(what); }));
-        heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notify(what); }));
-        heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notify(what); }));
-        heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notify(what); }));
-        heard_.push_back(one->on<AboutAsked>([this](AboutAsked& what) { notify(what); }));
-        heard_.push_back(one->on<PlaceAsked>([this](PlaceAsked& what) { notify(what); }));
-        heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notify(what); }));
-        heard_.push_back(one->on<FinishAsked>([this](FinishAsked& what) { notify(what); }));
-        heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notify(what); }));
-        heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notify(what); }));
-        heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notify(what); }));
-        heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notify(what); }));
-        heard_.push_back(one->on<Journaled>([this](Journaled& what) { notify(what); }));
-        heard_.push_back(one->on<TaggingAsked>([this](TaggingAsked& what) { notify(what); }));
-        heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notify(what); }));
-        heard_.push_back(one->on<RestoreAsked>([this](RestoreAsked& what) { notify(what); }));
-        heard_.push_back(one->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) { notify(what); }));
-        heard_.push_back(one->on<UnpackAsked>([this](UnpackAsked& what) { notify(what); }));
-        heard_.push_back(one->on<PasswordAsked>([this](PasswordAsked& what) { notify(what); }));
-        heard_.push_back(one->on<SendingChanged>([this](SendingChanged& what) { notify(what); }));
-        heard_.push_back(one->on<RenamingChanged>([this](RenamingChanged& what) { notify(what); }));
-        heard_.push_back(one->on<RenamingGiven>([this](RenamingGiven& what) { notify(what); }));
-        heard_.push_back(one->on<SendingGiven>([this](SendingGiven& what) { notify(what); }));
-        heard_.push_back(one->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { notify(what); }));
-        heard_.push_back(one->on<LockAsked>([this](LockAsked& what) { notify(what); }));
-        heard_.push_back(one->on<RightsAsked>([this](RightsAsked& what) { notify(what); }));
+        heard_.push_back(one->on<Told>([this](Told& what) {
+            const std::shared_ptr<tal::Node> kept = weak_from_this().lock();
+
+            notify(what.event);
+
+            Told told_on{what.event};
+
+            notify(told_on);
+        }));
     }
 }
 

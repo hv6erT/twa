@@ -17,7 +17,6 @@
 #include "alternate.hpp"
 #include "card.hpp"
 #include "operations.hpp"
-#include "view.hpp"
 
 namespace twa {
 

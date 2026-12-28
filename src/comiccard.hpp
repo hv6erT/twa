@@ -23,7 +23,7 @@
 #include "itemforms.hpp"
 #include "sources.hpp"
 #include "taggedcard.hpp"
-#include "view.hpp"
+#include "card.hpp"
 
 namespace twa {
 

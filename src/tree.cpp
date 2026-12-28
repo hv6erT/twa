@@ -9,14 +9,15 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "carried.hpp"
 #include "folderrows.hpp"
 #include "said.hpp"
 
 namespace twa {
 
-// The places of a tree card: the favourites, the known folders (`hold_known`) and then the pinned ones
-// `favourites`, under a heading (none without favourites), then the folders of `folders`, whose
-// changes it tells on in its own rows.
+// The places of a tree card: the favourites, the known folders (`hold_known`) and then the pinned
+// ones `favourites`, under a heading (none without favourites), then the folders of `folders`,
+// whose changes it tells on in its own rows.
 PlacesTree::PlacesTree(std::shared_ptr<FolderTree> folders, std::vector<tal::Path> favourites) : folders_(std::move(folders)), favourites_(std::move(favourites)) {
     list_favourites();
     heard_ = folders_->on<tal::Changes>([this](tal::Changes& what) {
@@ -793,6 +794,50 @@ void TreeView::answer_key(tal::KeyEvent& what) {
 
     if (!typed_.empty() && !row) jump_->add_class("warn");
     else jump_->drop_class("warn");
+}
+
+// Tells that `load` was dropped into `into`, a folder of the tree (`Delivered`), to be copied or
+// moved there, or, dropped with Alt held, linked.
+void TreeCard::deliver(const EntriesCarried& load, tal::Path into, tal::Spot screen, tal::Mods mods) {
+    Delivered made{load, std::move(into), screen, mods.alt};
+
+    tell(made);
+}
+
+// Entries carried over a row go into its folder when they may (`EntriesCarried::fit`).
+Welcome TreeView::welcome(const tal::Carried& load, tal::Spot screen) const {
+    const auto* entries = dynamic_cast<const EntriesCarried*>(&load);
+
+    if (entries == nullptr || entries->entries.empty()) return Welcome{};
+
+    const std::optional<tal::Path> into = under(*entries, screen);
+
+    if (!into || !entries->fit(*into)) return Welcome{};
+
+    Welcome made = welcome_into(*into);
+
+    made.row = row_at(screen);
+
+    return made;
+}
+
+// Entries dropped on a row go into its folder.
+void TreeView::receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) {
+    const auto* entries = dynamic_cast<const EntriesCarried*>(&load);
+
+    if (entries == nullptr) return;
+
+    if (std::optional<tal::Path> into = under(*entries, screen)) tree_card().deliver(*entries, std::move(*into), screen, mods);
+}
+
+// The folder of the row under `screen` (`PlacesTree::place`), in a tree of the same files as
+// `load`; none elsewhere.
+std::optional<tal::Path> TreeView::under(const EntriesCarried& load, tal::Spot screen) const {
+    if (tree_card().files().shared() != load.files.shared()) return std::nullopt;
+
+    const std::optional<std::size_t> row = row_at(screen);
+
+    return row ? tree_card().places().place(*row) : std::nullopt;
 }
 
 }

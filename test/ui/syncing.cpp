@@ -220,7 +220,7 @@ TRIAL("Comparing folders: the differences in the card") {
     SAME(shown.sign("theirs"), std::string{"←"});
     SAME(shown.view().status(), std::string{"→ 2 · ← 2 · ≠ 1 · "} + said::alike_count("1"));
     OUGHT(shown.view().table().focused());
-    OUGHT(shown.screen->workspace().panes()[1]->sent_here());
+    OUGHT(!shown.screen->workspace().panes()[1]->note().empty());
     OUGHT(scene.text().find(said::aimed()) != std::string::npos);
     OUGHT(scene.text().find(said::column_there()) != std::string::npos);
 
@@ -235,7 +235,7 @@ TRIAL("Comparing folders: the differences in the card") {
     shown.press(Key{Code::escape});
     OUGHT(!shown.folder().sending().has_value());
     OUGHT(shown.folder().names() == (std::vector<std::string>{"..", "A", "ahead", "behind", "odd", "same"}));
-    OUGHT(!shown.screen->workspace().panes()[1]->sent_here());
+    OUGHT(shown.screen->workspace().panes()[1]->note().empty());
     shown.press(Key{Code::end});
     OUGHT(shown.screen->commands().find("trash")->enabled());
 }

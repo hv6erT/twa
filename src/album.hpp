@@ -26,7 +26,7 @@
 #include "music.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
-#include "view.hpp"
+#include "card.hpp"
 
 namespace twa {
 

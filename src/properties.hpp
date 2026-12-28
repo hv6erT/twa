@@ -37,7 +37,7 @@
 #include "itemforms.hpp"
 #include "sheet.hpp"
 #include "sieve.hpp"
-#include "view.hpp"
+#include "card.hpp"
 
 namespace twa {
 

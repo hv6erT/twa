@@ -30,11 +30,12 @@
 #include "comicsources.hpp"
 #include "carried.hpp"
 #include "console.hpp"
-#include "layouts.hpp"
+#include "workspace/layouts.hpp"
 #include "library.hpp"
 #include "following.hpp"
 #include "opening.hpp"
 #include "info.hpp"
+#include "panewords.hpp"
 #include "preview.hpp"
 #include "properties.hpp"
 #include "queue.hpp"
@@ -139,7 +140,7 @@ private:
 };
 
 // The screen of twa, in the class "screen", filling the terminal: the bar over the panes
-// (`TopBar`), whose "⊞ Layout" opens the window of the layouts; the workspace, an empty pane of
+// (`LayoutsBar`), whose "⊞ Layout" opens the window of the layouts; the workspace, an empty pane of
 // which opens the window of a new card's folder (`ask_card_folder`); and the foot of the screen
 // (class "bar"): the commonest commands with their keys (`Shortcut`), a hint, the summary of the
 // operations, a click on which shows their view (or, while none goes on, what twa gave the
@@ -211,7 +212,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     menubar_ = &over.children().add<tal::MenuBar>();
     menubar_->folded = said::top::menu();
     menubar_->set_share(tal::Share{1, 0});
-    top_ = &over.children().add<TopBar>();
+    top_ = &over.children().add<LayoutsBar>(pane_words());
     over.set_share(tal::Share{0, 0, 2});
     workspace_ = &column.children().add<Workspace>();
 
@@ -750,7 +751,7 @@ void Screen::add_screen_commands() {
 
     add_command("layouts", [=] { return said::commands::layouts(); }, [this] { show_layouts(); });
 
-    for (const Layout& one : layouts()) {
+    for (const workspace::Layout& one : workspace::layouts()) {
         const std::string id = one.id;
 
         add_command("layout-" + id, [=] { return said::commands::layout(named_layout(id)); }, [this, id] { workspace_->lay(id); });
@@ -960,9 +961,11 @@ void Screen::open_in() {
 // the one the entry is in, a folder is gone into; anything else gets a new card there. Choices of
 // other kinds the workspace carried out itself.
 void Screen::carry_out(const PaneChosen& what) {
-    const Choice& made = what.choice;
+    const auto* choice = dynamic_cast<const EntryChoice*>(what.choice.get());
 
-    if (made.kind != Choice::Kind::open || !made.files) return;
+    if (choice == nullptr || !choice->opening.files) return;
+
+    const Choice& made = choice->opening;
 
     const std::shared_ptr<Card> held = made.card.lock();
 
@@ -976,10 +979,10 @@ void Screen::carry_out(const PaneChosen& what) {
 }
 
 // "Open a card" of the empty pane `pane`: the window of the folder of a new card there, starting
-// with the folder the pane showed last (`Pane::last_folder`), or the home folder. A folder that is
-// there becomes the new card; else the window says so and stays.
+// with the folder the pane showed last (`Workspace::last_folder`), or the home folder. A folder
+// that is there becomes the new card; else the window says so and stays.
 void Screen::ask_card_folder(Pane& pane) {
-    const tal::Path start = pane.last_folder().value_or(home_);
+    const tal::Path start = workspace_->last_folder(pane).value_or(home_);
     const std::weak_ptr<tal::Node> held = pane.weak_from_this();
     auto form = std::make_shared<OpenForm>(start);
     const std::weak_ptr<OpenForm> asking = form;
@@ -1140,7 +1143,7 @@ tal::Task<void> Screen::open_card_at(std::weak_ptr<OpenForm> form, std::weak_ptr
 // out as for any choice, and the card goes into the pane of the cell picked, shown there.
 void Screen::show_layouts(std::shared_ptr<Card> carried) {
     const std::weak_ptr<Card> held = carried;
-    auto form = std::make_shared<LayoutsForm>(options_->offered(), workspace_->layout(), carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
+    auto form = std::make_shared<LayoutsForm>(pane_words(), options_->offered(), workspace_->layout(), carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
 
     hooks_.add(form->on<LayoutPicked>([this, held](LayoutPicked& what) {
         const std::shared_ptr<Card> card = held.lock();
@@ -1904,7 +1907,7 @@ tal::Path Screen::active_folder() const {
 
     const auto* card = dynamic_cast<const FolderCard*>(pane->card());
 
-    return card != nullptr && !card->computer() ? card->folder() : pane->last_folder().value_or(home_);
+    return card != nullptr && !card->computer() ? card->folder() : workspace_->last_folder(*pane).value_or(home_);
 }
 
 // Alt+D: the tree of the places, in a pane other than the active one, leading the active folder
@@ -2958,7 +2961,7 @@ void Screen::browse_target(const TargetBrowseAsked& asked) {
 }
 
 // How the sending of the active folder card stands, beyond its card: the pane whose folder is its
-// target says so on its strip (`Pane::set_sent_here`), and the foot shows what is done and the keys
+// target says so on its strip (`Pane::set_note`), and the foot shows what is done and the keys
 // that work (in the place of its bar, as a name given on the spot does), so for a renaming by the
 // line too; the bar again once it ends.
 void Screen::show_sending() {
@@ -2971,7 +2974,7 @@ void Screen::show_sending() {
 
         const bool aimed = aiming && shown != nullptr && shown != card && !shown->computer() && shown->folder().same(tal::Path{(*sending)->target});
 
-        pane->set_sent_here(!aimed ? std::string{} : (*sending)->what == Sent::compare ? said::syncing::aimed() : said::sending::aimed());
+        pane->set_note(!aimed ? std::string{} : (*sending)->what == Sent::compare ? said::syncing::aimed() : said::sending::aimed());
     }
 
     if (card != nullptr && card->renaming()) {
@@ -3896,7 +3899,7 @@ std::shared_ptr<Card> Screen::fresh(const Pane* pane) const {
 
     const Sorting sorting = options_->sorting();
 
-    if (pane != nullptr && pane->cards().empty()) return std::make_shared<FolderCard>(files_, pane->last_folder().value_or(home_), sorting);
+    if (pane != nullptr && pane->cards().empty()) return std::make_shared<FolderCard>(files_, workspace_->last_folder(*pane).value_or(home_), sorting);
 
     switch (options_->card_start()) {
         case CardStart::home: return std::make_shared<FolderCard>(files_, home_, sorting);

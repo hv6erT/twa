@@ -873,4 +873,10 @@ char32_t menu_letter(std::string_view id, bool folder) {
     return 0;
 }
 
+// What the document writes by the pointer while `carried` is over a place that sends it to `where`.
+std::string toward(const std::string& carried, const std::string& where) { return carried + " → " + where; }
+
+// `said` by the pointer while that place opens after a wait.
+std::string held(const std::string& said) { return said + " ⧗"; }
+
 }

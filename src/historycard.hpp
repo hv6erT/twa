@@ -18,7 +18,6 @@
 
 #include "card.hpp"
 #include "history.hpp"
-#include "view.hpp"
 
 namespace twa {
 

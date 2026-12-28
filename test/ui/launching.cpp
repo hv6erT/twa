@@ -29,7 +29,7 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
-#include "gallery.hpp"
+#include "workspace/layouts.hpp"
 #include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -631,8 +631,8 @@ TRIAL("Options: the rules kept and read back") {
 }
 
 // F4 opens the marked files (a folder among them passed over) in the editor of the options, all in
-// one command, as the system writes their paths, in the folder of the first; with "In a twa console"
-// it runs in a console card.
+// one command, as the system writes their paths, in the folder of the first; with "In a twa
+// console" it runs in a console card.
 TRIAL("Edit: F4 in the editor chosen, the marked files at once, or in a console card") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};

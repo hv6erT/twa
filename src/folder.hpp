@@ -47,7 +47,6 @@
 #include "systemtrash.hpp"
 #include "tidying.hpp"
 #include "visits.hpp"
-#include "view.hpp"
 #include "weighing.hpp"
 
 namespace twa {
@@ -123,6 +122,8 @@ struct Delve {
     tal::Path at{};
     bool going = false;
 };
+
+struct EntriesCarried;
 
 class FolderCard : public Card, public Nameable {
 public:
@@ -416,6 +417,14 @@ public:
     void pick(std::size_t row);
 
     void tell_landed();
+
+    [[nodiscard]] Welcome welcome(const tal::Carried& load) const override;
+
+    [[nodiscard]] bool takes(const EntriesCarried& load) const;
+
+    void receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) override;
+
+    void deliver(const EntriesCarried& load, tal::Path into, tal::Spot screen, tal::Mods mods);
 
     void cut(const std::vector<tal::Path>& paths);
 
@@ -773,13 +782,19 @@ public:
 
     [[nodiscard]] bool headed_at(tal::Spot screen) const;
 
-    void aim(std::optional<std::size_t> row);
+    [[nodiscard]] Welcome welcome(const tal::Carried& load, tal::Spot screen) const override;
 
-    [[nodiscard]] std::optional<std::size_t> aimed() const;
+    void receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) override;
 
-    [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const;
+    void aim(std::optional<std::size_t> row) override;
 
-    void set_spring(double done);
+    [[nodiscard]] std::optional<std::size_t> aimed() const override;
+
+    [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const override;
+
+    void set_spring(double done) override;
+
+    void open(std::size_t row) override;
 
     [[nodiscard]] tal::List* scroller() const override;
 
@@ -819,6 +834,14 @@ private:
     class Signed;
 
     class Crumbs;
+
+    struct Landing {
+        std::size_t row = 0;
+        tal::Path folder;
+        bool fits = false;
+    };
+
+    [[nodiscard]] std::optional<Landing> landing(const EntriesCarried& load, tal::Spot screen) const;
 
 
     void apply_filter();

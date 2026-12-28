@@ -18,8 +18,8 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
-#include "gallery.hpp"
-#include "layouts.hpp"
+#include "panewords.hpp"
+#include "workspace/layouts.hpp"
 #include "options.hpp"
 #include "journal.hpp"
 #include "queue.hpp"
@@ -869,7 +869,7 @@ TRIAL("Options: the layouts read back") {
 
     std::string none = R"({"layouts": {"hidden": [)";
 
-    for (const twa::Layout& one : twa::layouts()) none += (none.back() == '[' ? "\"" : ", \"") + one.id + "\"";
+    for (const twa::workspace::Layout& one : twa::workspace::layouts()) none += (none.back() == '[' ? "\"" : ", \"") + one.id + "\"";
 
     const twa::Options hidden{twa::trial::settings_of(desk, none + "]}}")};
 
@@ -940,13 +940,13 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
     shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 1, 0});
     scene.wait(0ms);
 
-    SAME(shown.document.carried()->said(), twa::said::drag::toward(carried->title(), twa::said::drag::layouts()));
+    SAME(shown.document.carried()->said(), twa::trial::toward(carried->title(), twa::said::drag::layouts()));
     SAME(shown.document.carried()->tone(), std::string{"target"});
     OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) == nullptr);
 
     for (int step = 0; step < 3; ++step) scene.wait(100ms);
 
-    SAME(shown.document.carried()->said(), twa::said::drag::held(twa::said::drag::toward(carried->title(), twa::said::drag::layouts())));
+    SAME(shown.document.carried()->said(), twa::trial::held(twa::trial::toward(carried->title(), twa::said::drag::layouts())));
     OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) == nullptr);
 
     for (int step = 0; step < 5; ++step) scene.wait(100ms);
@@ -967,7 +967,7 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
 
     OUGHT(scene.where("◆ " + carried->title()).has_value());
     SAME(shown.document.carried()->tone(), std::string{"target"});
-    OUGHT(shown.document.carried()->said().starts_with(twa::said::drag::toward(carried->title(), twa::said::drag::seat(std::to_string(three + 1), ""))));
+    OUGHT(shown.document.carried()->said().starts_with(twa::trial::toward(carried->title(), twa::said::drag::seat(std::to_string(three + 1), ""))));
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 2, 0});
     scene.wait(0ms);
@@ -1050,7 +1050,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     scene.wait(0ms);
 
     OUGHT(scene.row(29).find(close) != std::string::npos);
-    SAME(shown.document.carried()->said(), twa::said::drag::toward(title, twa::said::drag::closing()));
+    SAME(shown.document.carried()->said(), twa::trial::toward(title, twa::said::drag::closing()));
     SAME(shown.document.carried()->tone(), std::string{"remove"});
     OUGHT(!space.panes()[0]->aimed());
 
@@ -1276,7 +1276,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     scene.press(Key{U'w', Mods{.alt = true}});
     scene.wait(0ms);
 
-    SAME(space.panes()[1]->last_folder(), std::optional<Path>{Path{"/home/A"}});
+    SAME(space.last_folder(*space.panes()[1]), std::optional<Path>{Path{"/home/A"}});
 }
 
 // The tree of the folders stands under this computer, which marks the pane that shows it; a folder

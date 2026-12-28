@@ -2836,8 +2836,6 @@
     "close": "Zamknij kartę"
   },
   "drag": {
-    "toward": "{} → {}",
-    "held": "{} ⧗",
     "sized": "{} ({})",
     "trash": "kosz",
     "closing": "zamknięcie",

@@ -20,7 +20,6 @@
 #include "tal/views.hpp"
 
 #include "card.hpp"
-#include "view.hpp"
 
 namespace twa {
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -10,58 +9,20 @@
 
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
+#include "tal/geometry.hpp"
+#include "tal/path.hpp"
 #include "tal/port.hpp"
 
 #include "card.hpp"
 
 namespace twa {
 
+using workspace::Carriage;
+using workspace::CardCarried;
+using workspace::CardLanded;
+
 class FolderCard;
 class IntakeForm;
-class Pane;
-
-enum class Aiming { target, remove };
-
-inline constexpr std::chrono::milliseconds spring_step{100};
-inline constexpr int spring_steps = 8;
-
-class Carriage : public tal::Carried {
-public:
-    void set_aim(std::string where, Aiming how, bool holding = false);
-
-    void clear_aim();
-
-    [[nodiscard]] std::string said() const final;
-
-    [[nodiscard]] std::string tone() const final;
-
-    [[nodiscard]] const std::string& aim() const { return aim_; }
-
-    [[nodiscard]] Aiming aiming() const { return aiming_; }
-
-    [[nodiscard]] bool holding() const { return holding_; }
-
-protected:
-    [[nodiscard]] virtual std::string what() const = 0;
-
-private:
-    std::string aim_;
-    Aiming aiming_ = Aiming::target;
-    bool holding_ = false;
-};
-
-struct CardCarried : Carriage {
-    CardCarried(std::weak_ptr<Card> given, std::weak_ptr<Pane> lifted_by) : card(std::move(given)), by(std::move(lifted_by)) {}
-
-    void land(bool taken) override;
-
-    [[nodiscard]] std::string what() const override;
-
-    std::weak_ptr<Card> card;
-    std::weak_ptr<Pane> by;
-};
-
-struct CardLanded : tal::Event {};
 
 struct EntriesCarried : Carriage {
     EntriesCarried(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> chosen, std::weak_ptr<FolderCard> taken_from)
@@ -71,12 +32,26 @@ struct EntriesCarried : Carriage {
 
     [[nodiscard]] std::string what() const override;
 
+    [[nodiscard]] bool fit(const tal::Path& folder) const;
+
     tal::Port<tal::fs::Files> files;
     std::vector<tal::fs::Entry> entries;
     std::weak_ptr<FolderCard> from;
 };
 
 struct EntriesLanded : tal::Event {};
+
+struct Delivered : tal::Event {
+    Delivered(const EntriesCarried& load, tal::Path into, tal::Spot screen, bool linked) : files(load.files), entries(load.entries), folder(std::move(into)), at(screen), linking(linked) {}
+
+    tal::Port<tal::fs::Files> files;
+    std::vector<tal::fs::Entry> entries;
+    tal::Path folder;
+    tal::Spot at;
+    bool linking;
+};
+
+[[nodiscard]] Welcome welcome_into(const tal::Path& folder);
 
 struct ReviewedCarried : Carriage {
     ReviewedCarried(std::size_t given, std::string named, std::uint64_t sized, std::weak_ptr<IntakeForm> lifted_by)

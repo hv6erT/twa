@@ -1087,6 +1087,58 @@ std::optional<std::size_t> FolderView::aimed() const { return table_->aimed(); }
 // (true), up, or none (`Grid::leaning_at`).
 std::optional<bool> FolderView::leaning_at(tal::Spot screen) const { return table_->leaning_at(screen); }
 
+// Entries carried over the row of a folder (or "..") go into that folder
+// (`FolderCard::destination`) when they may (`EntriesCarried::fit`) and the queue does not work on
+// it (`FolderCard::encloses`); the row opens after a wait. Carried elsewhere over the view, they go
+// into the folder it shows when that takes them (`FolderCard::takes`).
+Welcome FolderView::welcome(const tal::Carried& load, tal::Spot screen) const {
+    const auto* entries = dynamic_cast<const EntriesCarried*>(&load);
+
+    if (entries == nullptr || entries->entries.empty()) return Welcome{};
+
+    if (const std::optional<Landing> landed = landing(*entries, screen)) {
+        if (!landed->fits) return Welcome{};
+
+        Welcome made = welcome_into(landed->folder);
+
+        made.row = landed->row;
+        made.opens = true;
+
+        return made;
+    }
+
+    return folder().takes(*entries) ? welcome_into(folder().folder()) : Welcome{};
+}
+
+// Entries dropped on the view go into the folder of the row they fell on, or the one shown.
+void FolderView::receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) {
+    const auto* entries = dynamic_cast<const EntriesCarried*>(&load);
+
+    if (entries == nullptr) return;
+
+    std::optional<Landing> landed = landing(*entries, screen);
+
+    folder().deliver(*entries, landed ? std::move(landed->folder) : folder().folder(), screen, mods);
+}
+
+// The row of a folder (or "..") under `screen`, in a view of the same files as `load`, the folder
+// it stands for and whether that takes the entries; none elsewhere.
+std::optional<FolderView::Landing> FolderView::landing(const EntriesCarried& load, tal::Spot screen) const {
+    if (folder().files().shared() != load.files.shared()) return std::nullopt;
+
+    const std::optional<std::size_t> row = row_at(screen);
+    std::optional<tal::Path> into = row ? folder().destination(*row) : std::nullopt;
+
+    if (!into) return std::nullopt;
+
+    const bool fits = load.fit(*into) && !folder().encloses(*into);
+
+    return Landing{*row, std::move(*into), fits};
+}
+
+// Goes into the folder of `row`, over which entries waited to the end (`FolderCard::pick`).
+void FolderView::open(std::size_t row) { folder().pick(row); }
+
 // How much of the wait over the row aimed at has passed, 0 to 1 (`Grid::set_spring`).
 void FolderView::set_spring(double done) { table_->set_spring(done); }
 

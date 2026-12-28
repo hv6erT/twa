@@ -166,13 +166,13 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 }
 
 // Takes the habits of the folders from `kept` and keeps them there: a folder shown anew takes its
-// order, an order chosen goes there for its folder, and so do columns chosen for it (`set_columns`).
-// This computer shows the places of the network kept in `places` too, and the folders visited most
-// of `visits`, where each folder gone into counts as a visit. A folder read is shown from `recall`
-// while it is read long (`show_recalled`), and one on the network kept there once read whole
-// (`remember_folder`); a read already going (the card's first) is recalled from now. The system's
-// trash is shown from `trash` (`in_trash`), and this computer shows how much it holds; both follow
-// it as it changes (`take_trash`).
+// order, an order chosen goes there for its folder, and so do columns chosen for it
+// (`set_columns`). This computer shows the places of the network kept in `places` too, and the
+// folders visited most of `visits`, where each folder gone into counts as a visit. A folder read is
+// shown from `recall` while it is read long (`show_recalled`), and one on the network kept there
+// once read whole (`remember_folder`); a read already going (the card's first) is recalled from
+// now. The system's trash is shown from `trash` (`in_trash`), and this computer shows how much it
+// holds; both follow it as it changes (`take_trash`).
 void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits, std::shared_ptr<ListingRecall> recall,
                           std::shared_ptr<SystemTrash> trash) {
     habits_ = std::move(kept);
@@ -1035,8 +1035,8 @@ void FolderCard::forget_found(const tal::Path& gone) {
     if (delve_->found.size() != before) show(listed(), std::nullopt, true);
 }
 
-// The memory shown (`show_recalled`) taken away, the folder read last shown again with the cursor where
-// it was; the memory not yet shown no longer awaited.
+// The memory shown (`show_recalled`) taken away, the folder read last shown again with the cursor
+// where it was; the memory not yet shown no longer awaited.
 void FolderCard::drop_recall() {
     recalls_.cancel();
 
@@ -1526,8 +1526,8 @@ void FolderCard::cut(const std::vector<tal::Path>& paths) {
 
 // The entries the queue works on, `taken`, each with the stage of its operation: their rows and the
 // rows of what is in them show so (`occupied_at`), the library recognizes none of them
-// (`FolderShelf::set_occupied`), and the entries of the rows no longer worked on are looked at again
-// and recognized (`take_freed`), the cursor left where it is.
+// (`FolderShelf::set_occupied`), and the entries of the rows no longer worked on are looked at
+// again and recognized (`take_freed`), the cursor left where it is.
 void FolderCard::set_occupied(std::vector<Occupied> taken) {
     std::vector<tal::Path> freed;
     std::vector<bool> were(rows_->rows());
@@ -1579,6 +1579,41 @@ void FolderCard::tell_landed() {
     EntriesLanded told_on;
 
     tell(told_on);
+}
+
+// Entries carried over the card on the strip of its pane go into its folder: one of the same files
+// (not this computer) that they may go into (`EntriesCarried::fit`).
+Welcome FolderCard::welcome(const tal::Carried& load) const {
+    const auto* entries = dynamic_cast<const EntriesCarried*>(&load);
+
+    if (entries == nullptr || entries->entries.empty() || computer() || files_.shared() != entries->files.shared() || !entries->fit(folder_)) return Welcome{};
+
+    return welcome_into(folder_);
+}
+
+// Whether the folder shown takes entries carried over its view: one of the same files (not this
+// computer) that they may go into and that the queue does not work on (`encloses`), or the system's
+// trash, which takes what is not in it already, to throw it away; the trash of a library takes
+// nothing.
+bool FolderCard::takes(const EntriesCarried& load) const {
+    if (load.entries.empty() || computer() || files_.shared() != load.files.shared() || in_library_trash()) return false;
+
+    if (in_trash()) return trash_ != nullptr && std::any_of(load.entries.begin(), load.entries.end(), [this](const tal::fs::Entry& one) { return !trash_->held_at(one.where); });
+
+    return load.fit(folder_) && !encloses(folder_);
+}
+
+// Entries dropped on the card on the strip go into its folder.
+void FolderCard::receive(const tal::Carried& load, tal::Spot screen, tal::Mods mods) {
+    if (const auto* entries = dynamic_cast<const EntriesCarried*>(&load)) deliver(*entries, folder_, screen, mods);
+}
+
+// Tells that `load` was dropped into `into` (`Delivered`), to be copied or moved there, or, dropped
+// with Alt held, linked.
+void FolderCard::deliver(const EntriesCarried& load, tal::Path into, tal::Spot screen, tal::Mods mods) {
+    Delivered made{load, std::move(into), screen, mods.alt};
+
+    tell(made);
 }
 
 // The folder that entries dropped on `row` go into: where a folder or a link to one leads
