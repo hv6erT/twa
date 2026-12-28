@@ -624,13 +624,17 @@ TRIAL("Comics written: the card") {
 
     const auto view = std::dynamic_pointer_cast<twa::ComicView>(card->viewed());
     std::vector<Operation::Trace> steps;
-    const tal::Hook asked = card->on<twa::TaggingAsked>([&steps](twa::TaggingAsked& what) { steps = what.steps; });
+    tal::Pending<twa::TaggingOutcome> outcome;
+    const tal::Hook asked = card->on<twa::TaggingAsked>([&steps, &outcome](twa::TaggingAsked& what) {
+        steps = what.steps;
+        outcome = what.outcome;
+    });
     twa::Operations queue;
     const auto carried = [&] {
         const std::shared_ptr<Operation> made = queue.replay(Operation::Kind::alter, files, std::exchange(steps, {}), "Thorgal");
 
         QUIETED(desk.loop);
-        card->take_tagged({});
+        outcome.settle(twa::TaggingOutcome{});
         settled();
 
         return made->stage() == twa::Stage::done;
@@ -678,6 +682,25 @@ TRIAL("Comics written: the card") {
     QUIETED(desk.loop);
     SAME(steps.size(), std::size_t{1});
     SAME(card->writing(), twa::ComicCard::Writing::going);
+
+    // Not even begun, what was typed stays, and why is said.
+    outcome.settle(twa::TaggingOutcome{false, twa::said::operations::occupied()});
+    settled();
+    SAME(card->writing(), twa::ComicCard::Writing::none);
+    SAME(card->trouble(), twa::said::operations::occupied());
+    OUGHT(joined(view->lines()).find("Zdradzona czarodziejka") != std::string::npos);
+    steps.clear();
+    scene.press(*tal::Key::from_string("Ctrl+S"));
+    QUIETED(desk.loop);
+    SAME(steps.size(), std::size_t{1});
+
+    // Another comic shown meanwhile leaves the writing to its end.
+    shelf_card->point("Thorgal v02.cbt");
+    settled();
+    SAME(card->writing(), twa::ComicCard::Writing::going);
+    shelf_card->point("Thorgal v01.cbz");
+    settled();
+    SAME(card->writing(), twa::ComicCard::Writing::going);
     OUGHT(carried());
     SAME(said(told_at(desk, "/K/Thorgal/Thorgal v01.cbz")), std::string{"0=Zdradzona czarodziejka 1=Thorgal 2=1 5=1988 6=Van Hamme 11=YesAndRightToLeft"});
     SAME(card->there().known.standing, Standing::moving);
@@ -698,7 +721,7 @@ TRIAL("Comics written: the card") {
     SAME(steps.size(), std::size_t{1});
     (void)queue.replay(Operation::Kind::alter, files, std::exchange(steps, {}), "Thorgal");
     QUIETED(desk.loop);
-    card->take_tagged({});
+    outcome.settle(twa::TaggingOutcome{});
     SAME(said(told_at(desk, "/K/Thorgal/Thorgal v02.cbz")), std::string{"1=Thorgal 2=2"});
     OUGHT(!on_disk(desk, "/K/Thorgal/Thorgal v02.cbt") && trashed(desk, "Thorgal v02.cbt").size() == 1);
 

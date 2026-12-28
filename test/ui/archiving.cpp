@@ -36,8 +36,8 @@
 
 // Archives on the screen: a tar (which tal reads itself) entered from its folder as a folder, its
 // members with their sizes and the reason one cannot be unpacked, nothing changed inside it; copied
-// out through the queue in one pass, said as unpacking; unpacked whole from the menu of the archive,
-// here and into a folder of its name; and a file of it opened from the folder aside.
+// out through the queue in one pass, said as unpacking; unpacked whole from the menu of the
+// archive, here and into a folder of its name; and a file of it opened from the folder aside.
 
 namespace {
 
@@ -554,8 +554,8 @@ TRIAL("Archives: packed into zip and tar.gz through the queue") {
     OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/home/new (2).zip"})).has_value());
 }
 
-// An archive all of whose files are read, still written to its end, says that it is being closed, in
-// place of the whole that seems done; before that how far it is.
+// An archive all of whose files are read, still written to its end, says that it is being closed,
+// in place of the whole that seems done; before that how far it is.
 TRIAL("Archives: a packing that read all its files says that it closes the archive") {
     Desk desk;
     twa::Operations queue;
@@ -801,10 +801,11 @@ namespace {
 
 // A reader of 7z and rar for the trials of passwords, standing before tal's own: an archive whose
 // file says "hidden" has its names locked, and lists not at all without the password "Poirot"; any
-// other holds "locked.txt", refused as encrypted while no password is given, and "open.txt", each
-// unpacked as "seven" — the locked one only with the right password, else as damage. It takes
-// passwords for 7z alone, so a locked rar is one twa cannot open. It writes zip and 7z, encrypted
-// too, as a word for their kind only, and notes each lock it was given and what it packed.
+// other holds "locked.txt" (in one that says "nest", an archive "in.7z"), refused as encrypted
+// while no password is given, and "open.txt", each unpacked as "seven" — the locked one only with
+// the right password, else as damage. It takes passwords for 7z alone, so a locked rar is one twa
+// cannot open. It writes zip and 7z, encrypted too, as a word for their kind only, and notes each
+// lock it was given and what it packed.
 struct Locking final : tal::archive::Archiving {
     struct Told final : tal::archive::Listed {
         std::optional<std::string> password;
@@ -855,7 +856,8 @@ struct Locking final : tal::archive::Archiving {
     std::vector<Made> done;
 
     tal::Task<std::shared_ptr<const tal::archive::Listed>> listed(tal::fs::File file, Path where, tal::archive::Format format, std::optional<std::string> password) override {
-        const bool hidden = tal::text::of(co_await file.read(0, 16)) == "hidden";
+        const std::string held = tal::text::of(co_await file.read(0, 16));
+        const bool hidden = held == "hidden";
 
         if (hidden && password != std::optional<std::string>{"Poirot"}) throw tal::Trouble{tal::Kind::denied, "The archive is locked with a password.", where.text()};
 
@@ -863,7 +865,7 @@ struct Locking final : tal::archive::Archiving {
         tal::archive::Member locked;
         tal::archive::Member open;
 
-        locked.stored = "locked.txt";
+        locked.stored = held == "nest" ? "in.7z" : "locked.txt";
         locked.size = 5;
         locked.refusal = password ? tal::archive::Refusal::none : tal::archive::Refusal::encrypted;
         open.stored = "open.txt";
@@ -1101,6 +1103,49 @@ TRIAL("Archives: a locked member asks for the password before it is unpacked or 
 
     OUGHT(password_of(shown) == nullptr);
     SAME(shown.screen->workspace().panes().size(), std::size_t{1});
+}
+
+// An archive locked in an archive asks for the password of the one it lies in: Esc leaves the card
+// where it was; the right password unpacks it aside and the card goes into it.
+TRIAL("Archives: a locked archive in an archive entered once its password fits") {
+    const Locks locks;
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.write_file("/home/nest.7z", "nest");
+    desk.make_folder("/tmp");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    card.go(Path{"/home/nest.7z"});
+    settle(desk, scene);
+    card.point("in.7z");
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(card.folder(), Path{"/home/nest.7z"});
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+    OUGHT(password_of(shown) != nullptr);
+
+    if (password_of(shown) == nullptr) return;
+
+    password_of(shown)->password().text = "Poirot";
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(std::string{card.folder().name()}, std::string{"in.7z"});
+    OUGHT(!card.folder().within(Path{"/home/nest.7z"}) && row_named(card, "open.txt").has_value());
 }
 
 // Packing with a password: the second button of the line of a packing, off for tar, opens the

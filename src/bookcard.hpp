@@ -86,8 +86,6 @@ public:
 
     void write();
 
-    void take_tagged(std::string why) override;
-
     void relook() override;
 
     [[nodiscard]] bool showing(const tal::Path& file) const override;
@@ -105,6 +103,8 @@ private:
     [[nodiscard]] tal::Task<void> read(tal::fs::Entry entry, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> gather_tags(std::vector<std::pair<tal::Path, std::string>> inside, Book as, tal::Path root);
+
+    [[nodiscard]] tal::Task<void> take_tagged(tal::Pending<TaggingOutcome> outcome);
 
     [[nodiscard]] tal::Task<void> read_cover(std::uint64_t generation);
 
@@ -131,6 +131,7 @@ private:
     std::uint64_t generation_ = 0;
     tal::Scope looks_;
     tal::Scope writes_;
+    tal::Scope outcomes_;
 };
 
 class BookView : public View {

@@ -39,6 +39,7 @@
 #include "operations.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "screen.hpp"
 #include "stepping.hpp"
 
 // What the files of books say of them, written: the tags of recordings in each format and the
@@ -723,7 +724,11 @@ TRIAL("Tagging: the card of a book writes its tags") {
 
     const auto view = std::dynamic_pointer_cast<twa::BookView>(card->viewed());
     std::vector<Operation::Trace> steps;
-    const tal::Hook asked = card->on<twa::TaggingAsked>([&steps](twa::TaggingAsked& what) { steps = what.steps; });
+    tal::Pending<twa::TaggingOutcome> outcome;
+    const tal::Hook asked = card->on<twa::TaggingAsked>([&steps, &outcome](twa::TaggingAsked& what) {
+        steps = what.steps;
+        outcome = what.outcome;
+    });
 
     (void)document.children().add(view);
     scene.show(document);
@@ -742,12 +747,65 @@ TRIAL("Tagging: the card of a book writes its tags") {
 
     QUIETED(desk.loop);
     SAME(made->stage(), twa::Stage::done);
-    card->take_tagged({});
+    outcome.settle(twa::TaggingOutcome{});
+    QUIETED(desk.loop);
     UNTIL(desk.loop, card->stage() == twa::BookCard::Stage::ready);
     QUIETED(desk.loop);
     SAME(card->changes().files, std::size_t{0});
     scene.wait(0ms);
     OUGHT(!scene.where(twa::said::books::write_tags()).has_value());
+    OUGHT(joined(told(desk, folder + "/Potop.mp3")).find("TPE2=Henryk Sienkiewicz") != std::string::npos);
+}
+
+// The card of a book in the screen: while the queue works on its file the tags are not written and
+// the card says why; once the queue is done they are, as one operation of it.
+TRIAL("Tagging: the card of a book in the screen, its file worked on by the queue") {
+    Desk desk;
+    tal::testing::Scene scene{{.screen = {140, 40}}};
+    tal::Document document{scene.time()};
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    const std::string folder = "/B/Henryk Sienkiewicz/Potop";
+
+    (void)found(desk, Holding::audiobooks, Server::jellyfin);
+    desk.make_folder(folder);
+    desk.make_folder("/out");
+    desk.write_file(folder + "/Potop.mp3", mp3({{"TPE1", "Henryk Sienkiewicz"}, {"TALB", "Potop"}}));
+
+    const auto screen = std::make_shared<twa::Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/B/Henryk Sienkiewicz"});
+    tal::Layers& layers = document.children().add<tal::Layers>();
+
+    (void)layers.open(screen);
+    scene.show(document);
+    screen->begin();
+    QUIETED(desk.loop);
+
+    auto& shelf_card = dynamic_cast<twa::FolderCard&>(*screen->workspace().panes().front()->card());
+    const auto card = std::make_shared<twa::BookCard>(files);
+
+    shelf_card.point("Potop");
+    (void)screen->workspace().add(card, *screen->workspace().panes().front());
+    card->follow(shelf_card);
+    UNTIL(desk.loop, card->stage() == twa::BookCard::Stage::ready);
+    QUIETED(desk.loop);
+
+    desk.slow->freeze();
+
+    const std::shared_ptr<Operation> going = screen->operations().add(Operation::Kind::copy, files, {tal::wait(desk.loop, desk.memory->look(Path{folder + "/Potop.mp3"})).value()}, Path{"/out"});
+
+    card->write();
+    QUIETED(desk.loop);
+    OUGHT(!going->finished());
+    SAME(card->writing(), twa::BookCard::Writing::none);
+    SAME(card->trouble(), twa::said::operations::occupied());
+    SAME(card->changes().files, std::size_t{1});
+
+    desk.slow->thaw();
+    UNTIL(desk.loop, going->finished());
+    card->write();
+    UNTIL(desk.loop, card->writing() == twa::BookCard::Writing::none && card->stage() == twa::BookCard::Stage::ready);
+    QUIETED(desk.loop);
+    SAME(card->trouble(), std::string{});
+    SAME(card->changes().files, std::size_t{0});
     OUGHT(joined(told(desk, folder + "/Potop.mp3")).find("TPE2=Henryk Sienkiewicz") != std::string::npos);
 }
 

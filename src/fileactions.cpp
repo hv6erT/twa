@@ -7,7 +7,6 @@
 #include <ctime>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <set>
 #include <system_error>
@@ -387,7 +386,7 @@ void FileActions::follow_naming(Card& card, NamingShown::What doing) {
     naming_.add(card.on<NameEntered>([this, held](NameEntered& what) {
         const std::shared_ptr<Card> one = held.lock();
 
-        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to, what.file, false));
+        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to, what.file, false, what.outcome));
     }));
     naming_.add(card.on<NamingChanged>([this, held, doing](NamingChanged&) { tell_naming(held, doing); }));
     naming_.add(card.on<NamingEnded>([this](NamingEnded&) {
@@ -413,18 +412,16 @@ void FileActions::tell_naming(const std::weak_ptr<Card>& card, NamingShown::What
 
 // Gives the name entered in `card`: renames `from` to `to` through `files` (or, without `from`,
 // makes the folder `to`, or the empty file `to` when `file`, which then opens in the editor:
-// `EditAsked`); done, the naming ends; refused, the card hears why, said as the person can act on
-// it (`judged_refusal`), and the name waits for a better one. A refusal the rights of an
-// administrator may help with ends the naming, as Explorer does, and asks in a window whether to
-// give the name with them (`offer_lift`); an attempt `lifted` with them already says its refusal
-// in a window of its own, the naming being over.
-tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted) {
+// `EditAsked`), `outcome` telling the card how it went while it lives: given; refused, said as the
+// person can act on it (`judged_refusal`), the name waiting for a better one; or withdrawn, for a
+// refusal the rights of an administrator may help with, which ends the naming, as Explorer does,
+// and asks in a window whether to give the name with them (`offer_lift`). An attempt `lifted` with
+// them already says its refusal in a window of its own, the naming being over.
+tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted, tal::Pending<NameOutcome> outcome) {
     tal::Task<std::optional<tal::Trouble>> naming = rename_entry(files, card, from, to, file);
     const std::optional<tal::Trouble> trouble = co_await std::move(naming);
-    const std::shared_ptr<Card> one = card.lock();
-    auto* held = dynamic_cast<Nameable*>(one.get());
 
-    if (held == nullptr) co_return;
+    if (card.expired()) co_return;
 
     if (trouble) {
         const bool lifting = !lifted && !within_archive(to) && operations_->elevation()->available();
@@ -433,18 +430,18 @@ tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::
         const Refusal refusal = co_await std::move(judging);
 
         if (refusal.liftable) {
-            held->abandon();
+            outcome.settle(NameOutcome{NameOutcome::End::withdrawn});
             offer_lift(card, std::move(from), std::move(to), file, refusal.said);
         } else if (lifted) {
             say_unnamed(naming_title(from, file), refusal.said);
         } else {
-            held->answer_refusal(refusal.said);
+            outcome.settle(NameOutcome{NameOutcome::End::refused, refusal.said});
         }
 
         co_return;
     }
 
-    held->answer_given();
+    outcome.settle(NameOutcome{});
 
     if (!file) co_return;
 
@@ -501,7 +498,7 @@ tal::Task<void> FileActions::give_name_lifted(std::weak_ptr<Card> card, std::opt
         co_return;
     }
 
-    tal::Task<void> giving = give_name(std::move(card), *lent.files, std::move(from), std::move(to), file, true);
+    tal::Task<void> giving = give_name(std::move(card), *lent.files, std::move(from), std::move(to), file, true, tal::Pending<NameOutcome>{});
 
     co_await std::move(giving);
 }
@@ -661,23 +658,30 @@ void FileActions::carry_over() {
 }
 
 // A card of properties asks to save `changes` (`SaveAsked`): planned (`planned`) and done as one
-// operation of the queue (`save`); nothing while the queue works on an entry it changes
+// operation of the queue (`save`); refused while the queue works on an entry it changes
 // (`Operations::occupies`).
-void FileActions::start_save(PropertiesCard& card, std::vector<Change> changes) {
-    const std::vector<Edited> targets = card.targets();
+void FileActions::start_save(const SaveAsked& asked) {
+    std::vector<Edited> targets = asked.card.targets();
 
-    if (std::any_of(targets.begin(), targets.end(), [this](const Edited& one) { return operations_->occupies(one.entry.where); })) return;
+    if (std::any_of(targets.begin(), targets.end(), [this](const Edited& one) { return operations_->occupies(one.entry.where); })) {
+        tal::Pending<SaveOutcome> outcome = asked.outcome;
 
-    works_.run(save(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), std::move(changes), card.targets(), card.item()));
+        outcome.settle(SaveOutcome{false, {}, said::operations::occupied()});
+
+        return;
+    }
+
+    works_.run(save(std::static_pointer_cast<PropertiesCard>(asked.card.shared_from_this()), asked.card.files(), asked.changes, std::move(targets), asked.card.item(), asked.outcome));
 }
 
 // Saves `changes` of the entries `targets` (and of `item`) through `files`: their plan
 // (`planned`, which may refuse), then an operation of the queue that alters them step by step, the
 // first step that fails ending it; the journal notes what it did as one record. The folder card
-// the card `card` follows keeps its cursor on the entry under it renamed. The card, while it
-// lives, hears which changes were written and why the rest were not (`PropertiesCard::take_save`).
+// the card `card` follows, while it lives, keeps its cursor on the entry under it renamed.
+// `outcome` is which changes were written and why the rest were not.
 // The checks of files whose tags were written pass to them as they are now (`Checks::carry`).
-tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item) {
+tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item,
+                                  tal::Pending<SaveOutcome> outcome) {
     Plan plan;
     std::string why;
     std::vector<tal::fs::Entry> targets_before;
@@ -693,6 +697,7 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
     }
 
     std::vector<std::size_t> done;
+    std::vector<std::size_t> replayed;
 
     if (why.empty() && !plan.steps.empty()) {
         std::vector<tal::Path> seen;
@@ -712,7 +717,9 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
 
         std::vector<bool> stepped(plan.steps.size(), false);
 
-        for (const std::size_t one : made->replayed()) stepped[one] = true;
+        replayed = made->replayed();
+
+        for (const std::size_t one : replayed) stepped[one] = true;
 
         for (std::size_t change = 0; change < changes.size(); ++change) {
             bool whole = true;
@@ -725,15 +732,8 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
 
         if (made->stage() != Stage::done) why = made->troubles().empty() ? said::operations::failed() : made->troubles().back();
 
-        const std::shared_ptr<PropertiesCard> held = card.lock();
-        FolderCard* folder = held != nullptr ? held->source() : nullptr;
-        const std::optional<tal::fs::Entry> current = folder != nullptr ? folder->current() : std::nullopt;
-
-        for (const std::size_t one : made->replayed())
-            if (const Operation::Trace& step = plan.steps[one]; current && step.deed == Operation::Deed::moved && step.from.same(current->where)) folder->refresh(std::string{step.to.name()});
-
         // Tags written leave the sound as it was: its check passes to the file as it is now.
-        for (const std::size_t one : made->replayed()) {
+        for (const std::size_t one : replayed) {
             const Operation::Trace& step = plan.steps[one];
 
             if (step.deed != Operation::Deed::altered || (!step.after.tags && !step.after.fields)) continue;
@@ -754,29 +754,40 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
         for (std::size_t change = 0; change < changes.size(); ++change) done.push_back(change);
     }
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->take_save(std::move(done), changes.size(), std::move(why));
+    outcome.settle(SaveOutcome{true, std::move(done), std::move(why)});
+
+    // The folder last, so that the card has ended its save when the folder tells of the new name.
+    const std::shared_ptr<PropertiesCard> held = card.lock();
+    FolderCard* folder = held != nullptr ? held->source() : nullptr;
+    const std::optional<tal::fs::Entry> current = folder != nullptr ? folder->current() : std::nullopt;
+
+    if (!current) co_return;
+
+    for (const std::size_t one : replayed)
+        if (const Operation::Trace& step = plan.steps[one]; step.deed == Operation::Deed::moved && step.from.same(current->where)) folder->refresh(std::string{step.to.name()});
 }
 
 // A card of a book or of a comic asks to write its tags by `steps` (`TaggingAsked`), as one
-// operation of the queue (`tag`); nothing while the queue works on a file they change
+// operation of the queue (`tag`); refused while the queue works on a file they change
 // (`Operations::occupies`).
-void FileActions::start_tagging(TaggedCard& card, std::vector<Operation::Trace> steps) {
-    const bool taken = std::any_of(steps.begin(), steps.end(), [this](const Operation::Trace& one) { return operations_->occupies(one.from); });
+void FileActions::start_tagging(const TaggingAsked& asked) {
+    const bool taken = std::any_of(asked.steps.begin(), asked.steps.end(), [this](const Operation::Trace& one) { return operations_->occupies(one.from); });
 
-    if (taken || steps.empty()) {
-        card.take_tagged({});
+    if (taken || asked.steps.empty()) {
+        tal::Pending<TaggingOutcome> outcome = asked.outcome;
+
+        outcome.settle(TaggingOutcome{!taken, taken ? said::operations::occupied() : std::string{}});
 
         return;
     }
 
-    works_.run(tag(std::static_pointer_cast<TaggedCard>(card.shared_from_this()), card.files(), std::move(steps), card.tagged_name()));
+    works_.run(tag(asked.card.files(), asked.steps, asked.card.tagged_name(), asked.outcome));
 }
 
 // Writes the tags of the book `label` by `steps` through `files`: an operation of the queue, the
-// first step that fails ending it; the journal notes what it did as one record. The card `card`,
-// while it lives, hears that it ended, and why when it did not end well
-// (`TaggedCard::take_tagged`).
-tal::Task<void> FileActions::tag(std::weak_ptr<TaggedCard> card, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label) {
+// first step that fails ending it; the journal notes what it did as one record. `outcome` is that
+// it ended, and why when it did not end well.
+tal::Task<void> FileActions::tag(tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label, tal::Pending<TaggingOutcome> outcome) {
     const std::shared_ptr<Operation> made = operations_->replay(Operation::Kind::alter, files, std::move(steps), std::move(label));
     tal::Pending<void> ended;
     const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
@@ -789,7 +800,7 @@ tal::Task<void> FileActions::tag(std::weak_ptr<TaggedCard> card, tal::Port<tal::
 
     if (made->stage() == Stage::failed) why = made->troubles().empty() ? said::operations::failed() : made->troubles().back();
 
-    if (const std::shared_ptr<TaggedCard> held = card.lock()) held->take_tagged(std::move(why));
+    outcome.settle(TaggingOutcome{true, std::move(why)});
 }
 
 // Alt+Y in a card of properties (`CheckAsked`): its files checked whole, as one operation of the

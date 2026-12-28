@@ -126,26 +126,22 @@ void ArchiveLocks::ask_lock(const LockAsked& asked) {
     if (open_window(form)) form->focus_first();
 }
 
-// A folder card asked for the password of an archive (`PasswordAsked`): asked for in the window,
-// and once it fits, the card takes the key and the step it was taking again.
-void ArchiveLocks::unlock_for_card(const PasswordAsked& asked) { works_.run(unlock_card(asked.card, asked.archive, asked.to, asked.after)); }
+// A folder card asked for the password of an archive (`PasswordAsked`): asked for in the window
+// (`unlock`), the card waiting for the key.
+void ArchiveLocks::unlock_for_card(const PasswordAsked& asked) { works_.run(unlock(asked.files, asked.archive, asked.key)); }
 
-// The password of `archive` asked for, the card `asking` given the key once it fits, to take `to`
-// again as `after` says (`FolderCard::unlocked`), as are the other folder cards in the archive.
-tal::Task<void> ArchiveLocks::unlock_card(std::weak_ptr<FolderCard> asking, tal::Path archive, tal::Path to, PasswordAsked::After after) {
-    std::shared_ptr<tal::fs::Archives> overlay;
+// The password of `archive`, reached through `files`, asked for: once it fits, the key settles
+// `outcome` and goes to the folder cards that stand in the archive; none when the window closes
+// first, or where the archives are not twa's to unlock.
+tal::Task<void> ArchiveLocks::unlock(tal::Port<tal::fs::Files> files, tal::Path archive, tal::Pending<std::optional<tal::fs::Archives::Key>> outcome) {
+    const std::shared_ptr<tal::fs::Archives> overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());
+    std::optional<tal::fs::Archives::Key> key;
 
-    if (const std::shared_ptr<FolderCard> card = asking.lock()) overlay = std::dynamic_pointer_cast<tal::fs::Archives>(card->files().shared());
+    if (overlay != nullptr) key = co_await ask_password(overlay, archive);
 
-    if (overlay == nullptr) co_return;
+    if (key) hand_key(*key, archive);
 
-    std::optional<tal::fs::Archives::Key> key = co_await ask_password(overlay, archive);
-
-    if (!key) co_return;
-
-    hand_key(*key, archive);
-
-    if (const std::shared_ptr<FolderCard> card = asking.lock()) card->unlocked(std::move(*key), archive, std::move(to), after);
+    outcome.settle(std::move(key));
 }
 
 // The password of `archive` asked for in twa's window: each one given is tried (`try_password`),

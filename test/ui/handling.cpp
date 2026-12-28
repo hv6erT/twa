@@ -1642,6 +1642,52 @@ TRIAL("Handling: folder cards go along with the folder twa moves") {
     SAME(shown.folder(1).folder().text(), std::string{"/work/B/A"});
 }
 
+// The answer to a name entered belongs to that naming alone: Esc before it comes ends the naming,
+// and another begun meanwhile goes on untouched. A name entered twice is given once.
+TRIAL("Renaming on the spot: an answer that comes late") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    FolderCard& card = shown.folder(1);
+
+    card.point("b.txt");
+    scene.press(Key{Code::f2});
+    scene.wait(0ms);
+    card.take_typed("z.txt");
+    desk.slow->freeze();
+    card.take_entered("z.txt", false);
+    settle(desk, scene);
+
+    OUGHT(card.naming().has_value() && there(desk, "/home/b.txt"));
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(!card.naming().has_value());
+
+    card.point("c.txt");
+    scene.press(Key{Code::f2});
+    scene.wait(0ms);
+    desk.slow->thaw();
+    settle(desk, scene);
+
+    OUGHT(there(desk, "/home/z.txt"));
+    OUGHT(card.naming().has_value() && card.naming()->from == std::optional<Path>{Path{"/home/c.txt"}} && card.naming()->flaw.empty());
+
+    desk.slow->freeze();
+    card.take_entered("y.txt", false);
+    card.take_entered("y.txt", false);
+    settle(desk, scene);
+    desk.slow->thaw();
+    settle(desk, scene);
+
+    OUGHT(!card.naming().has_value() && there(desk, "/home/y.txt"));
+    SAME(shown.screen->journal().records().size(), std::size_t{2});
+}
+
 // W8h. The view of the queue: at the top the operation it is about (its sign, what it does, its
 // bar), under it the groups (under way, paused, in the queue numbered, finished), a waiting one
 // saying the volume it waits for; at the foot of the screen the bar of the queue with its sign,

@@ -570,13 +570,13 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { answer_task(what); }));
     hooks_.add(workspace_->on<RightsAsked>([this](RightsAsked& what) { actions_->lend_rights(what); }));
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { prune_reviews(); }));
-    hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->start_save(what.card, what.changes); }));
-    hooks_.add(workspace_->on<TaggingAsked>([this](TaggingAsked& what) { actions_->start_tagging(what.card, what.steps); }));
+    hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->start_save(what); }));
+    hooks_.add(workspace_->on<TaggingAsked>([this](TaggingAsked& what) { actions_->start_tagging(what); }));
     hooks_.add(workspace_->on<LinkGiven>([this](LinkGiven& what) { works_.run(seek_link(what.where, what.typed)); }));
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { finish_saving(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->start_check(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->look_up(what.card); }));
-    hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { ask_report(what.card, what.at); }));
+    hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { ask_report(what); }));
     hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { show_side(what.card, what.entry); }));
     hooks_.add(workspace_->on<SideTrashAsked>([this](SideTrashAsked& what) { actions_->trash(what.card.files(), {what.entry}, false, true); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
@@ -606,7 +606,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
         if (Pane* there = source != nullptr ? workspace_->pane_of(*source) : nullptr) workspace_->activate(*there);
     }));
-    hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers); }));
+    hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(what); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
             ask_go_to("", true);
@@ -2408,11 +2408,13 @@ void Screen::show_task_menu(const std::shared_ptr<Operation>& one, std::optional
     pop(popup, at);
 }
 
-// What to do with the report of the entries `card` shows (`report_of`), asked in a popup shown `at`
-// that place (else in the middle): its text or JSON copied, or saved beside the file
-// (`report_destination`); the card says how it went.
-void Screen::ask_report(PropertiesCard& card, std::optional<tal::Spot> at) {
+// What to do with the report of the entries a card shows (`report_of`, `ReportAsked`), asked in a
+// popup shown at the place asked for (else in the middle): its text or JSON copied, or saved beside
+// the file (`report_destination`), over a file there already only when the card asked about it the
+// last time (`PropertiesCard::overwrites`).
+void Screen::ask_report(const ReportAsked& asked) {
     namespace choices = said::report::choices;
+    const PropertiesCard& card = asked.card;
     std::vector<Report> reports;
     std::vector<tal::fs::Entry> entries;
 
@@ -2425,25 +2427,29 @@ void Screen::ask_report(PropertiesCard& card, std::optional<tal::Spot> at) {
 
     if (reports.empty()) return;
 
-    const std::weak_ptr<PropertiesCard> kept = std::static_pointer_cast<PropertiesCard>(card.shared_from_this());
     const tal::Port<tal::fs::Files> files = card.files();
+    const tal::Pending<ReportOutcome> outcome = asked.outcome;
     const std::string text = report_text(reports);
     const std::string json = report_json(reports);
+    const tal::Path text_place = report_destination(entries, false);
+    const tal::Path json_place = report_destination(entries, true);
+    const bool text_over = card.overwrites(text_place);
+    const bool json_over = card.overwrites(json_place);
     auto popup = std::make_shared<Popup>(said::report::title());
     const auto copy_text = std::make_shared<tal::Action>(choices::copy_text::text(), choices::copy_text::key());
     const auto copy_json = std::make_shared<tal::Action>(choices::copy_json::text(), choices::copy_json::key());
     const auto save_text = std::make_shared<tal::Action>(choices::save_text::text(), choices::save_text::key());
     const auto save_json = std::make_shared<tal::Action>(choices::save_json::text(), choices::save_json::key());
 
-    popup->add(copy_text, copy_text->on<tal::Run>([this, kept, text](tal::Run&) { works_.run(copy_report(kept, text)); }));
-    popup->add(copy_json, copy_json->on<tal::Run>([this, kept, json](tal::Run&) { works_.run(copy_report(kept, json)); }));
-    popup->add(save_text, save_text->on<tal::Run>([this, kept, files, where = report_destination(entries, false), text](tal::Run&) { works_.run(save_report(kept, files, where, text)); }));
-    popup->add(save_json, save_json->on<tal::Run>([this, kept, files, where = report_destination(entries, true), json](tal::Run&) { works_.run(save_report(kept, files, where, json)); }));
-    pop(popup, at);
+    popup->add(copy_text, copy_text->on<tal::Run>([this, text, outcome](tal::Run&) { works_.run(copy_report(text, outcome)); }));
+    popup->add(copy_json, copy_json->on<tal::Run>([this, json, outcome](tal::Run&) { works_.run(copy_report(json, outcome)); }));
+    popup->add(save_text, save_text->on<tal::Run>([=, this](tal::Run&) { works_.run(save_report(files, text_place, text, text_over, outcome)); }));
+    popup->add(save_json, save_json->on<tal::Run>([=, this](tal::Run&) { works_.run(save_report(files, json_place, json, json_over, outcome)); }));
+    pop(popup, asked.at);
 }
 
-// Puts `text` on the clipboard; the card `card`, while it lives, says whether it went there.
-tal::Task<void> Screen::copy_report(std::weak_ptr<PropertiesCard> card, std::string text) {
+// Puts `text` on the clipboard; `outcome` is whether it went there.
+tal::Task<void> Screen::copy_report(std::string text, tal::Pending<ReportOutcome> outcome) {
     bool went = false;
 
     try {
@@ -2453,18 +2459,14 @@ tal::Task<void> Screen::copy_report(std::weak_ptr<PropertiesCard> card, std::str
     } catch (const tal::Trouble&) {
     }
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->take_report(went ? said::report::copied() : said::report::uncopied(), went);
+    outcome.settle(ReportOutcome{went ? said::report::copied() : said::report::uncopied(), went});
 }
 
-// Writes `text` to `where` through `files`; a file there already is not written over unless the
-// card `card` asked about it the last time (`PropertiesCard::overwrites`), else it asks now. The
-// card, while it lives, says how it went.
-tal::Task<void> Screen::save_report(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text) {
+// Writes `text` to `where` through `files`, a file there already only when `over`; `outcome` is how
+// it went, or the question whether to write over the file that is there.
+tal::Task<void> Screen::save_report(tal::Port<tal::fs::Files> files, tal::Path where, std::string text, bool over, tal::Pending<ReportOutcome> outcome) {
     const std::string name{where.name()};
-    bool over = false;
     bool there = false;
-
-    if (const std::shared_ptr<PropertiesCard> asked = card.lock()) over = asked->overwrites(where);
 
     if (!over) {
         try {
@@ -2475,24 +2477,23 @@ tal::Task<void> Screen::save_report(std::weak_ptr<PropertiesCard> card, tal::Por
         }
     }
 
-    bool written = false;
+    if (there) {
+        outcome.settle(ReportOutcome{said::report::overwrite(name), false, where});
 
-    if (!there) {
-        try {
-            tal::Task<void> writing = files->write(where, tal::bytes(text));
-
-            co_await std::move(writing);
-            written = true;
-        } catch (const tal::Trouble&) {
-        }
+        co_return;
     }
 
-    const std::shared_ptr<PropertiesCard> held = card.lock();
+    bool written = false;
 
-    if (held == nullptr) co_return;
+    try {
+        tal::Task<void> writing = files->write(where, tal::bytes(text));
 
-    if (there) held->take_report(said::report::overwrite(name), false, where);
-    else held->take_report(written ? said::report::saved(name) : said::report::unsaved(name), written);
+        co_await std::move(writing);
+        written = true;
+    } catch (const tal::Trouble&) {
+    }
+
+    outcome.settle(ReportOutcome{written ? said::report::saved(name) : said::report::unsaved(name), written});
 }
 
 // Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard

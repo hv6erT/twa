@@ -82,14 +82,11 @@ struct UnpackAsked : tal::Event {
 class FolderCard;
 
 struct PasswordAsked : tal::Event {
-    enum class After { enter, enter_aside };
+    PasswordAsked(tal::Port<tal::fs::Files> through, tal::Path locked) : files(std::move(through)), archive(std::move(locked)) {}
 
-    PasswordAsked(std::weak_ptr<FolderCard> asking, tal::Path locked, tal::Path wanted, After then) : card(std::move(asking)), archive(std::move(locked)), to(std::move(wanted)), after(then) {}
-
-    std::weak_ptr<FolderCard> card;
+    tal::Port<tal::fs::Files> files;
     tal::Path archive;
-    tal::Path to;
-    After after;
+    tal::Pending<std::optional<tal::fs::Archives::Key>> key;
 };
 
 struct TargetBrowseAsked : tal::Event {
@@ -185,8 +182,6 @@ public:
     [[nodiscard]] std::size_t refused_count() const;
 
     void ask_unpacking();
-
-    void unlocked(tal::fs::Archives::Key key, tal::Path archive, tal::Path to, PasswordAsked::After after);
 
     void hold_key(tal::fs::Archives::Key key, tal::Path archive);
 
@@ -320,11 +315,7 @@ public:
 
     void take_entered(const std::string& text, bool left);
 
-    void answer_refusal(std::string why) override;
-
-    void answer_given() override;
-
-    void abandon() override;
+    void abandon();
 
     [[nodiscard]] std::optional<tal::fs::Entry> subject() const;
 
@@ -607,11 +598,17 @@ private:
 
     tal::Task<void> enter_aside(tal::Path one);
 
+    [[nodiscard]] tal::Task<bool> keep_key(tal::Pending<std::optional<tal::fs::Archives::Key>> given, tal::Path archive);
+
+    [[nodiscard]] tal::Task<void> enter_unlocked(tal::Pending<std::optional<tal::fs::Archives::Key>> given, tal::Path archive, tal::Path to);
+
     [[nodiscard]] std::vector<const tal::archive::Member*> members_below() const;
 
     void take_trash();
 
     [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
+
+    [[nodiscard]] tal::Task<void> take_named(tal::Pending<NameOutcome> outcome);
 
     void end_naming(bool back);
 
@@ -692,6 +689,7 @@ private:
     bool reread_ = false;
     std::vector<tal::Path> restating_;
     tal::Scope reads_;
+    tal::Scope names_;
     tal::Scope measures_;
     tal::Scope rooms_;
     tal::Scope watches_;

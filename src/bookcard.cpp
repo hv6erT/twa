@@ -252,14 +252,19 @@ tal::Task<void> BookCard::gather_tags(std::vector<std::pair<tal::Path, std::stri
     TaggingAsked asked{*this, std::move(steps)};
 
     tell(asked);
+    outcomes_.run(take_tagged(asked.outcome));
 }
 
-// The tags asked to be written are, or are not, for `why`: the book shown is read anew.
-void BookCard::take_tagged(std::string why) {
-    writing_ = Writing::none;
-    trouble_ = std::move(why);
+// Waits for the outcome of the tags asked to be written, whatever the card shows meanwhile: written
+// or not, the book shown is read anew; not even begun, the card says why.
+tal::Task<void> BookCard::take_tagged(tal::Pending<TaggingOutcome> outcome) {
+    tal::Task<TaggingOutcome> answered = outcome.task();
+    const TaggingOutcome got = co_await std::move(answered);
 
-    if (entry_) show(entry_);
+    writing_ = Writing::none;
+    trouble_ = got.trouble;
+
+    if (entry_ && got.begun) show(entry_);
     else tell_restated();
 }
 

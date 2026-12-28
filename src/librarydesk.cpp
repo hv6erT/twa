@@ -35,7 +35,8 @@ bool LibraryDesk::shelved() const {
     return card != nullptr && card->shelf() != Found::none;
 }
 
-// Whether the active card is a folder card in a library twa reads: Library → Review goes only there.
+// Whether the active card is a folder card in a library twa reads: Library → Review goes only
+// there.
 bool LibraryDesk::reviewable() const {
     const FolderCard* card = folder_card();
 
@@ -110,21 +111,11 @@ tal::Task<void> LibraryDesk::show_trash(Sorting usual) {
     workspace_.activate(*into);
 }
 
-// Takes back the entries `numbers` of the history `card` shows, one after another: each checked
-// first (`unreversible`), then replayed backwards by the queue, and once all of it came back noted
-// in the history as reverted (`chronicled`). The first that cannot be taken back, or does
-// not come back whole, stops the rest; the card hears how it ended.
-tal::Task<void> LibraryDesk::revert_entries(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) {
-    tal::Port<tal::fs::Files> files;
-    tal::Path root;
-
-    if (const std::shared_ptr<HistoryCard> one = card.lock()) {
-        files = one->files();
-        root = one->root();
-    } else {
-        co_return;
-    }
-
+// Takes back the entries `numbers` of the history of the library at `root`, one after another: each
+// checked first (`unreversible`), then replayed backwards by the queue, and once all of it came
+// back noted in the history as reverted (`chronicled`). The first that cannot be taken back, or
+// does not come back whole, stops the rest; `outcome` is why, or nothing.
+tal::Task<void> LibraryDesk::revert_entries(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::uint64_t> numbers, tal::Pending<std::string> outcome) {
     const std::vector<HistoryEntry> entries = co_await chronicle_of(files, root);
     std::string why;
 
@@ -170,7 +161,7 @@ tal::Task<void> LibraryDesk::revert_entries(std::weak_ptr<HistoryCard> card, std
         if (!why.empty()) break;
     }
 
-    if (const std::shared_ptr<HistoryCard> one = card.lock()) one->take_revert(why);
+    outcome.settle(std::move(why));
 }
 
 // Alt+B: a card in the active pane that founds a library on the folder of its folder card (none
@@ -258,7 +249,8 @@ tal::Task<void> LibraryDesk::remove_library(tal::Path root, bool erasing) {
     (void)open_window(told_on);
 }
 
-// Takes back the entries `numbers` of the history `card` shows, in the background (`revert_entries`).
-void LibraryDesk::revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) { works_.run(revert_entries(std::move(card), std::move(numbers))); }
+// Takes back the entries `numbers` of the history `card` shows, in the background
+// (`revert_entries`).
+void LibraryDesk::revert(const RevertAsked& asked) { works_.run(revert_entries(asked.card.files(), asked.card.root(), asked.numbers, asked.outcome)); }
 
 }

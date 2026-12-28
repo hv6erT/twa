@@ -473,6 +473,7 @@ void PropertiesCard::pend(std::vector<Change> changes) {
 
     saved_.clear();
     trouble_.clear();
+    refused_ = false;
     make_sheet();
 }
 
@@ -506,11 +507,13 @@ void PropertiesCard::save() {
 
     saving_ = true;
     trouble_.clear();
+    refused_ = false;
     make_sheet();
 
     SaveAsked asked{*this, pending_};
 
     tell(asked);
+    saves_.run(take_save(asked.outcome, asked.changes.size()));
 }
 
 // Asks for the values of the row of `key`, each entry's own, to be shown in a table
@@ -548,25 +551,28 @@ std::vector<Edited> PropertiesCard::targets() const {
     return made;
 }
 
-// The save asked ended: the changes numbered `done` (of `total`) were written; what was not stays
-// waiting, with `trouble` why. The rows written are saved until the next move, the entries are
-// looked up again (at their new names), and with nothing waiting the card follows the cursor
-// again (`SaveEnded`), or asks for the album card in a library of music (`refitted`).
-void PropertiesCard::take_save(std::vector<std::size_t> done, std::size_t total, std::string trouble) {
-    if (!saving_) return;
-
+// Waits for the outcome of the save asked: of the `total` changes those numbered done were written;
+// what was not stays waiting, with the trouble why. The rows written are saved until the next move,
+// the entries are looked up again (at their new names), and with nothing waiting the card follows
+// the cursor again (`SaveEnded`), or asks for the album card in a library of music (`refitted`).
+// Once answered the card holds itself, for whoever hears `SaveEnded` may close it.
+tal::Task<void> PropertiesCard::take_save(tal::Pending<SaveOutcome> outcome, std::size_t total) {
+    tal::Task<SaveOutcome> answered = outcome.task();
+    const SaveOutcome got = co_await std::move(answered);
+    const std::shared_ptr<Card> self = shared_from_this();
     const bool describing = pending_.size() != total || total == 0;
     std::vector<Change> written;
     std::vector<Change> left;
 
     if (!describing) {
-        for (std::size_t at = 0; at < pending_.size(); ++at) (std::find(done.begin(), done.end(), at) != done.end() ? written : left).push_back(pending_[at]);
+        for (std::size_t at = 0; at < pending_.size(); ++at) (std::find(got.done.begin(), got.done.end(), at) != got.done.end() ? written : left).push_back(pending_[at]);
 
         pending_ = std::move(left);
     }
 
     saving_ = false;
-    trouble_ = std::move(trouble);
+    trouble_ = got.trouble;
+    refused_ = !got.begun;
     saved_.clear();
 
     for (const Change& one : written) saved_.insert(one.key);
@@ -623,6 +629,7 @@ void PropertiesCard::print_whole() {
 
     printing_ = true;
     trouble_.clear();
+    refused_ = false;
     make_sheet();
     wholes_.run(print_bytes(printable_->first, printable_->second));
 }
@@ -642,6 +649,7 @@ tal::Task<void> PropertiesCard::print_bytes(tal::Path root, std::string place) {
     } catch (const tal::Trouble& why) {
         printing_ = false;
         trouble_ = why.what();
+        refused_ = false;
         make_sheet();
 
         co_return;
@@ -666,6 +674,7 @@ tal::Task<void> PropertiesCard::print_bytes(tal::Path root, std::string place) {
         co_await prints.write();
     } catch (const tal::Trouble& why) {
         trouble_ = why.what();
+        refused_ = false;
     }
 
     counted_ = std::move(made);
@@ -739,6 +748,7 @@ tal::Task<void> PropertiesCard::switch_best(Item item, std::uint64_t generation)
         if (generation != generation_) co_return;
 
         trouble_ = why.what();
+        refused_ = false;
         make_sheet();
 
         co_return;
@@ -848,17 +858,23 @@ bool PropertiesCard::take_brainz(const std::string& key) {
 void PropertiesCard::report(std::optional<tal::Spot> at) {
     if (reading() || std::none_of(described_.begin(), described_.end(), [](const std::optional<tal::meta::Description>& one) { return one.has_value(); })) return;
 
-    ReportAsked made{*this, at};
+    ReportAsked asked{*this, at};
 
-    tell(made);
+    tell(asked);
+    reports_.cancel();
+    reports_.run(take_report(asked.outcome));
 }
 
-// What was done with the report: `said`, which went (`good`) or not; `asking` the file that is
-// there already, which the next save of the report there writes over (`overwrites`).
-void PropertiesCard::take_report(std::string said, bool good, std::optional<tal::Path> asking) {
-    reported_ = std::move(said);
-    reported_good_ = good;
-    overwriting_ = std::move(asking);
+// Waits for what was done with the report, said and whether it went; a file that is there already
+// is asked about, and the next save of the report there writes over it (`overwrites`). Nothing
+// comes when the popup closed without a choice: the next report asked lets the wait go.
+tal::Task<void> PropertiesCard::take_report(tal::Pending<ReportOutcome> outcome) {
+    tal::Task<ReportOutcome> answered = outcome.task();
+    const ReportOutcome got = co_await std::move(answered);
+
+    reported_ = got.said;
+    reported_good_ = got.good;
+    overwriting_ = got.asking;
 
     Moved made;
 
@@ -872,8 +888,8 @@ void PropertiesCard::refresh() {
 }
 
 // Alt+P: the rows picked that change, as the entry under the cursor of the folder card followed has
-// them, carried onto the others marked there, as changes that wait (`carry_values`); false when there is
-// nothing to carry or nothing to take it.
+// them, carried onto the others marked there, as changes that wait (`carry_values`); false when
+// there is nothing to carry or nothing to take it.
 bool PropertiesCard::carry() {
     FolderCard* from = source();
     const std::optional<tal::fs::Entry> current = from != nullptr ? from->current() : std::nullopt;
@@ -1789,8 +1805,8 @@ private:
 // "parts", with the actions of the card under it, `Acts`) and at the right the rows (`Rows`): of
 // the section chosen, or of every section while a filter or a switch narrows them. A line at the
 // bottom (class "bar", with the state of the row under the cursor as a class of its own) says what
-// the keys do there, with the primary button "Save" (class "save" too) at its right while changes wait. What
-// is still worked out turns a spinner (`spin`).
+// the keys do there, with the primary button "Save" (class "save" too) at its right while changes
+// wait. What is still worked out turns a spinner (`spin`).
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
 // their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
@@ -2263,8 +2279,8 @@ void PropertiesView::act(std::size_t row, std::optional<tal::Spot> at) {
 }
 
 // The spinner while something is `loading`: its first frame after 150 ms (once the view is in a
-// document), then a frame every tenth of a second (`turn_spinner`); when nothing loads, it stops and its
-// frames go.
+// document), then a frame every tenth of a second (`turn_spinner`); when nothing loads, it stops
+// and its frames go.
 void PropertiesView::spin(bool loading) {
     if (loading) {
         if (spinner_.waiting()) return;
@@ -2349,11 +2365,12 @@ void PropertiesView::show_standing(const std::string& said) {
 
 // The line at the bottom, in the colour of the state of the row under the cursor and saying what
 // the keys do there: while a row changes, how (or why its value is refused); while the card saves;
-// after a save that failed, why; after one that went, how many were saved; after the report was
-// copied or saved, how that went; on a row locked, why; on another, how many changes wait; with
-// none, in a comparison what its keys do, else what the signs mean. While changes wait (and no row
-// changes), the button "Save" stands at its right, as Ctrl+S; while the film of an item has no
-// print of all its bytes, the button "Count the whole" stands before it.
+// after a save that failed (or was refused before it began), why; after one that went, how many
+// were saved; after the report was copied or saved, how that went; on a row locked, why; on
+// another, how many changes wait; with none, in a comparison what its keys do, else what the signs
+// mean. While changes wait (and no row changes), the button "Save" stands at its right, as Ctrl+S;
+// while the film of an item has no print of all its bytes, the button "Count the whole" stands
+// before it.
 void PropertiesView::show_bar() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -2372,7 +2389,7 @@ void PropertiesView::show_bar() {
         text = said::sheet::bars::saving();
         state = "saving";
     } else if (!card.trouble().empty()) {
-        text = said::sheet::bars::failed(card.trouble()) + (wait.empty() ? std::string{} : " · " + wait);
+        text = (card.refused() ? "✗ " + card.trouble() : said::sheet::bars::failed(card.trouble())) + (wait.empty() ? std::string{} : " · " + wait);
         state = "wrong";
     } else if (card.saved_count() > 0) {
         text = said::sheet::bars::saved(card.saved_count(), std::to_string(card.saved_count()));
@@ -2532,9 +2549,9 @@ void PropertiesView::answer_key(tal::KeyEvent& what) {
 }
 
 // Enter or F2 on the row under the cursor: in a comparison, the card of the side chosen; else an
-// action is taken (`act_on_cursor`); a flag turns at once; a value of several that differ and is each one's
-// own opens the table of their values; any other value that changes opens its field (`edit`). A
-// row locked does nothing (the bar says why).
+// action is taken (`act_on_cursor`); a flag turns at once; a value of several that differ and is
+// each one's own opens the table of their values; any other value that changes opens its field
+// (`edit`). A row locked does nothing (the bar says why).
 void PropertiesView::enter() {
     if (properties().comparing()) {
         properties().show_side();
@@ -2567,10 +2584,11 @@ void PropertiesView::enter() {
     edit(*row);
 }
 
-// Enter on a row that does something other than change: a number opens the page of the item at
-// its source, a file opens, the print of the whole film is counted, a season opens or closes, the
-// other fields of the tags fold out or back, the mark of the best possible version goes on or off, the loudness measured goes into the tags (of the
-// album too), a row of MusicBrainz opens its page; whether it was such.
+// Enter on a row that does something other than change: a number opens the page of the item at its
+// source, a file opens, the print of the whole film is counted, a season opens or closes, the other
+// fields of the tags fold out or back, the mark of the best possible version goes on or off, the
+// loudness measured goes into the tags (of the album too), a row of MusicBrainz opens its page;
+// whether it was such.
 bool PropertiesView::act_on_cursor(const SheetRow& row) {
     PropertiesCard& card = properties();
 

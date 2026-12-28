@@ -42,7 +42,7 @@ public:
 
     void ask_unfounding(tal::Path root);
 
-    void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
+    void revert(const RevertAsked& asked);
 
 private:
     [[nodiscard]] Pane* pane_beside() const;
@@ -51,7 +51,7 @@ private:
 
     [[nodiscard]] tal::Task<void> remove_library(tal::Path root, bool erasing);
 
-    [[nodiscard]] tal::Task<void> revert_entries(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
+    [[nodiscard]] tal::Task<void> revert_entries(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::uint64_t> numbers, tal::Pending<std::string> outcome);
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<Operations> operations_;

@@ -237,6 +237,7 @@ void ComicCard::ask_written() {
     TaggingAsked asked{*this, std::exchange(steps_, {})};
 
     tell(asked);
+    outcomes_.run(take_tagged(asked.outcome));
 }
 
 // Gathers the steps that make the comics shown say what they are to say, each written anew in its
@@ -318,14 +319,18 @@ tal::Task<void> ComicCard::gather(std::uint64_t generation) {
     }
 }
 
-// What was asked to be written is, or is not, for `why`: the comics shown are read anew, one that
-// became a CBZ under its new name.
-void ComicCard::take_tagged(std::string why) {
+// Waits for the outcome of what was asked to be written, whatever the card shows meanwhile: written
+// or not, the comics shown are read anew, one that became a CBZ under its new name; not even begun,
+// what was typed stays. The card says why it was not.
+tal::Task<void> ComicCard::take_tagged(tal::Pending<TaggingOutcome> outcome) {
+    tal::Task<TaggingOutcome> answered = outcome.task();
+    const TaggingOutcome got = co_await std::move(answered);
+
     writing_ = Writing::none;
 
-    if (entry_) show(entry_);
+    if (entry_ && got.begun) show(entry_);
 
-    trouble_ = std::move(why);
+    trouble_ = got.trouble;
     tell_restated();
 }
 

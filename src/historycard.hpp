@@ -28,6 +28,7 @@ struct RevertAsked : tal::Event {
 
     HistoryCard& card;
     std::vector<std::uint64_t> numbers;
+    tal::Pending<std::string> outcome;
 };
 
 class HistoryCard : public Card {
@@ -74,12 +75,14 @@ public:
 
     void return_to(std::uint64_t number);
 
-    void take_revert(std::string why);
-
     void relook();
 
 private:
     void tell_restated();
+
+    void ask_reverted(std::vector<std::uint64_t> numbers);
+
+    [[nodiscard]] tal::Task<void> take_reverted(tal::Pending<std::string> outcome);
 
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
 
@@ -93,6 +96,7 @@ private:
     std::string note_;
     std::uint64_t generation_ = 0;
     tal::Scope reads_;
+    tal::Scope reverts_;
 };
 
 class HistoryView : public View {

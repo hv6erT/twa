@@ -71,8 +71,6 @@ public:
 
     [[nodiscard]] bool showing(const tal::Path& file) const override;
 
-    void take_tagged(std::string why) override;
-
     void relook() override;
 
     [[nodiscard]] const ComicVolume* volume() const;
@@ -113,6 +111,8 @@ private:
 
     [[nodiscard]] tal::Task<void> ask_sources(std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> take_tagged(tal::Pending<TaggingOutcome> outcome);
+
     [[nodiscard]] tal::Task<void> gather(std::uint64_t generation);
 
     void ask_written();
@@ -138,6 +138,7 @@ private:
     std::uint64_t generation_ = 0;
     tal::Scope looks_;
     tal::Scope writes_;
+    tal::Scope outcomes_;
 };
 
 class ComicView : public View {

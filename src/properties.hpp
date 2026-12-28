@@ -49,11 +49,18 @@ struct ReturnAsked : tal::Event {
 
 class PropertiesCard;
 
+struct SaveOutcome {
+    bool begun = true;
+    std::vector<std::size_t> done;
+    std::string trouble;
+};
+
 struct SaveAsked : tal::Event {
     SaveAsked(PropertiesCard& from, std::vector<Change> given) : card(from), changes(std::move(given)) {}
 
     PropertiesCard& card;
     std::vector<Change> changes;
+    tal::Pending<SaveOutcome> outcome;
 };
 
 struct LinkGiven : tal::Event {
@@ -90,11 +97,18 @@ struct ChecksAsked : tal::Event {
     PropertiesCard& card;
 };
 
+struct ReportOutcome {
+    std::string said;
+    bool good = false;
+    std::optional<tal::Path> asking{};
+};
+
 struct ReportAsked : tal::Event {
     ReportAsked(PropertiesCard& from, std::optional<tal::Spot> spot) : card(from), at(spot) {}
 
     PropertiesCard& card;
     std::optional<tal::Spot> at;
+    tal::Pending<ReportOutcome> outcome;
 };
 
 struct SideShowAsked : tal::Event {
@@ -206,6 +220,8 @@ public:
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
+    [[nodiscard]] bool refused() const { return refused_; }
+
     [[nodiscard]] std::size_t saved_count() const { return saved_.size(); }
 
     [[nodiscard]] RowState state_of(const SheetRow& row) const;
@@ -229,8 +245,6 @@ public:
     void calm();
 
     [[nodiscard]] std::vector<Edited> targets() const;
-
-    void take_save(std::vector<std::size_t> done, std::size_t total, std::string trouble);
 
     void relook();
 
@@ -280,8 +294,6 @@ public:
 
     void report(std::optional<tal::Spot> at = std::nullopt);
 
-    void take_report(std::string said, bool good, std::optional<tal::Path> asking = std::nullopt);
-
     [[nodiscard]] const std::string& reported() const { return reported_; }
 
     [[nodiscard]] bool reported_good() const { return reported_good_; }
@@ -317,6 +329,10 @@ private:
     [[nodiscard]] tal::Task<void> show_looked(std::vector<tal::Path> where, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> take_save(tal::Pending<SaveOutcome> outcome, std::size_t total);
+
+    [[nodiscard]] tal::Task<void> take_report(tal::Pending<ReportOutcome> outcome);
 
     [[nodiscard]] tal::Task<void> read_item(tal::fs::Entry entry, std::uint64_t generation);
 
@@ -362,6 +378,7 @@ private:
     bool saving_ = false;
     std::set<std::string> saved_;
     std::string trouble_;
+    bool refused_ = false;
     bool waiting_ = false;
     tal::Bytes poster_picture_;
     std::uint64_t pictured_ = 0;
@@ -388,6 +405,8 @@ private:
     bool printing_ = false;
     std::optional<bool> best_;
     tal::Scope looks_;
+    tal::Scope saves_;
+    tal::Scope reports_;
     tal::Scope wholes_;
     tal::Scope bests_;
 };

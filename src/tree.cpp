@@ -368,6 +368,13 @@ void TreeCard::take_typed(const std::string& text) {
 void TreeCard::take_entered(const std::string& text, bool left) {
     if (!naming_) return;
 
+    // The name entered is asked to be given: whether it is comes first.
+    if (naming_->asked) {
+        naming_->left = naming_->left || left;
+
+        return;
+    }
+
     take_typed(text);
     naming_->left = left;
 
@@ -383,31 +390,34 @@ void TreeCard::take_entered(const std::string& text, bool left) {
         return;
     }
 
+    naming_->asked = true;
+
     NameEntered told_on{naming_->from, naming_in_ / (text.empty() ? fresh_folder(taken()) : text)};
 
+    names_.run(take_named(told_on.outcome));
     tell(told_on);
 }
 
-// The name entered could not be given, for `why`: it stands as the flaw for a better one, or, the
-// focus gone, the naming ends.
-void TreeCard::answer_refusal(std::string why) {
-    if (!naming_) return;
+// Waits for the outcome of the name entered: given, the naming ends; withdrawn, it is given up;
+// refused, why stands as the flaw (`NamingChanged`) for a better one, or, the focus gone, the
+// naming ends. A naming that ends first lets the wait go (`end_naming`).
+tal::Task<void> TreeCard::take_named(tal::Pending<NameOutcome> outcome) {
+    tal::Task<NameOutcome> answered = outcome.task();
+    const NameOutcome got = co_await std::move(answered);
 
-    if (naming_->left) {
-        abandon();
+    if (got.end != NameOutcome::End::refused || naming_->left) {
+        end_naming(got.end != NameOutcome::End::given);
 
-        return;
+        co_return;
     }
 
-    naming_->flaw = std::move(why);
+    naming_->asked = false;
+    naming_->flaw = got.why;
 
     NamingChanged told_on;
 
     tell(told_on);
 }
-
-// The name was given: the naming ends.
-void TreeCard::answer_given() { end_naming(false); }
 
 // The naming is given up: the row of a new folder goes, the cursor back on the folder it was to
 // be made in, and the name stays as it was.
@@ -422,6 +432,7 @@ void TreeCard::end_naming(bool back) {
     const std::size_t was = naming_->back;
 
     naming_.reset();
+    names_.cancel();
 
     if (made) (void)folders_->pend(std::nullopt);
 

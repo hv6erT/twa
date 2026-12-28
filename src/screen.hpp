@@ -247,11 +247,11 @@ private:
 
     void show_settings_file(const tal::Path& file);
 
-    void ask_report(PropertiesCard& card, std::optional<tal::Spot> at);
+    void ask_report(const ReportAsked& asked);
 
-    [[nodiscard]] tal::Task<void> copy_report(std::weak_ptr<PropertiesCard> card, std::string text);
+    [[nodiscard]] tal::Task<void> copy_report(std::string text, tal::Pending<ReportOutcome> outcome);
 
-    [[nodiscard]] tal::Task<void> save_report(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text);
+    [[nodiscard]] tal::Task<void> save_report(tal::Port<tal::fs::Files> files, tal::Path where, std::string text, bool over, tal::Pending<ReportOutcome> outcome);
 
     void show_side(PropertiesCard& card, const tal::fs::Entry& entry);
 

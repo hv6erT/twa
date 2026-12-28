@@ -8,6 +8,7 @@
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/task.hpp"
 
 #include "following.hpp"
 #include "operations.hpp"
@@ -22,9 +23,12 @@ public:
 
     [[nodiscard]] virtual bool showing(const tal::Path& file) const = 0;
 
-    virtual void take_tagged(std::string why) = 0;
-
     virtual void relook() = 0;
+};
+
+struct TaggingOutcome {
+    bool begun = true;
+    std::string trouble;
 };
 
 struct TaggingAsked : tal::Event {
@@ -32,6 +36,7 @@ struct TaggingAsked : tal::Event {
 
     TaggedCard& card;
     std::vector<Operation::Trace> steps;
+    tal::Pending<TaggingOutcome> outcome;
 };
 
 }

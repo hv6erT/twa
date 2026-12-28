@@ -92,9 +92,9 @@ public:
 
     void carry_over();
 
-    void start_save(PropertiesCard& card, std::vector<Change> changes);
+    void start_save(const SaveAsked& asked);
 
-    void start_tagging(TaggedCard& card, std::vector<Operation::Trace> steps);
+    void start_tagging(const TaggingAsked& asked);
 
     void start_check(PropertiesCard& card);
 
@@ -151,7 +151,7 @@ private:
 
     void tell_naming(const std::weak_ptr<Card>& card, NamingShown::What doing);
 
-    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted);
+    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted, tal::Pending<NameOutcome> outcome);
 
     [[nodiscard]] tal::Task<std::optional<tal::Trouble>> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
 
@@ -165,9 +165,10 @@ private:
 
     void say_unnamed(const std::string& title, const std::string& why);
 
-    [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
+    [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item,
+                                       tal::Pending<SaveOutcome> outcome);
 
-    [[nodiscard]] tal::Task<void> tag(std::weak_ptr<TaggedCard> card, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
+    [[nodiscard]] tal::Task<void> tag(tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label, tal::Pending<TaggingOutcome> outcome);
 
     [[nodiscard]] tal::Task<void> paste_into(tal::Port<tal::fs::Files> files, tal::Path to);
 

@@ -151,11 +151,7 @@ public:
 
     void take_entered(const std::string& text, bool left);
 
-    void answer_refusal(std::string why) override;
-
-    void answer_given() override;
-
-    void abandon() override;
+    void abandon();
 
     void open();
 
@@ -180,6 +176,8 @@ private:
 
     [[nodiscard]] std::vector<std::string> taken() const;
 
+    [[nodiscard]] tal::Task<void> take_named(tal::Pending<NameOutcome> outcome);
+
     void end_naming(bool back);
 
     tal::Port<tal::fs::Files> files_;
@@ -195,6 +193,7 @@ private:
     std::optional<Naming> naming_;
     tal::Path naming_in_;
     tal::Scope reads_;
+    tal::Scope names_;
     tal::Scope looks_;
     tal::Scope weighs_;
     tal::Hook asking_;

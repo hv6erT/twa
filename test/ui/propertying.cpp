@@ -2389,6 +2389,65 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     OUGHT(!shown.view().spinning());
 }
 
+// Ctrl+S while the queue works on the file shown: nothing is saved, the card says why and keeps its
+// changes, and once the queue is done the same Ctrl+S saves them.
+TRIAL("Properties: a save refused while the queue works on the file") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+
+    shown.change("file.name", "d.txt");
+    desk.slow->freeze();
+
+    const std::shared_ptr<twa::Operation> going = shown.screen->operations().add(twa::Operation::Kind::copy, tal::Port<tal::fs::Files>{desk.slow}, {entry_of(desk, "/home/b.txt")}, Path{"/home/A"});
+
+    shown.save();
+
+    OUGHT(!going->finished());
+    OUGHT(!shown.card().saving());
+    SAME(shown.card().trouble(), said::operations::occupied());
+    SAME(shown.card().pending().size(), std::size_t{1});
+    OUGHT(scene.where(said::operations::occupied()).has_value());
+
+    going->cancel();
+    desk.slow->thaw();
+    UNTIL(desk.loop, going->finished());
+    shown.settle();
+    shown.save();
+    UNTIL(desk.loop, !shown.card().saving());
+    shown.settle();
+
+    OUGHT(shown.card().pending().empty() && shown.card().trouble().empty());
+    SAME(entry_of(desk, "/home/d.txt").size, std::uint64_t{3});
+}
+
+// A card closed while its save goes on takes nothing with it: what was asked is written.
+TRIAL("Properties: a card closed while its save goes on") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+
+    shown.change("file.name", "d.txt");
+    desk.slow->freeze();
+    shown.save();
+
+    OUGHT(shown.card().saving());
+
+    (void)shown.screen->workspace().close(shown.card(), true);
+    shown.settle();
+    desk.slow->thaw();
+    UNTIL(desk.loop, shown.screen->operations().all().front()->finished());
+    shown.settle();
+
+    SAME(entry_of(desk, "/home/d.txt").size, std::uint64_t{3});
+}
+
 // The button "Save" at the right of the bar while changes wait, none before, none while a row
 // changes: thrown away, the changes take it with them; a click on it saves them as Ctrl+S does,
 // none while they are saved, and it goes with them.

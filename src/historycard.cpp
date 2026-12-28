@@ -66,13 +66,7 @@ void HistoryCard::revert(std::uint64_t number) {
 
     if (one == nullptr || reverting_ || undone_.contains(number) || one->reverts) return;
 
-    reverting_ = true;
-    note_ = said::chronicle::reverting();
-    tell_restated();
-
-    RevertAsked asked{*this, {number}};
-
-    tell(asked);
+    ask_reverted({number});
 }
 
 // Asks for every entry newer than `number` that is not undone and reverts nothing to be taken back,
@@ -87,18 +81,27 @@ void HistoryCard::return_to(std::uint64_t number) {
 
     if (newer.empty()) return;
 
+    ask_reverted(std::move(newer));
+}
+
+// Asks for the entries `numbers` to be taken back (`RevertAsked`), the card saying so meanwhile.
+void HistoryCard::ask_reverted(std::vector<std::uint64_t> numbers) {
     reverting_ = true;
     note_ = said::chronicle::reverting();
     tell_restated();
 
-    RevertAsked asked{*this, std::move(newer)};
+    RevertAsked asked{*this, std::move(numbers)};
 
     tell(asked);
+    reverts_.run(take_reverted(asked.outcome));
 }
 
-// The taking back asked for ended: well (`why` empty), or stopped by `why`; the history is read
-// again.
-void HistoryCard::take_revert(std::string why) {
+// Waits for the outcome of the taking back asked for: why it stopped, or nothing when all of it
+// came back; the history is read again.
+tal::Task<void> HistoryCard::take_reverted(tal::Pending<std::string> outcome) {
+    tal::Task<std::string> answered = outcome.task();
+    const std::string why = co_await std::move(answered);
+
     reverting_ = false;
     note_ = why.empty() ? std::string{} : said::chronicle::refused(why);
     relook();

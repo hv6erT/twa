@@ -11,6 +11,7 @@
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/task.hpp"
 
 #include "forms.hpp"
 
@@ -21,6 +22,7 @@ struct Naming {
     std::size_t row = 0;
     std::string flaw{};
     bool left = false;
+    bool asked = false;
     std::string fresh{};
     std::size_t back = 0;
     bool file = false;
@@ -38,12 +40,20 @@ struct NamingChanged : tal::Event {};
 
 struct NamingEnded : tal::Event {};
 
+struct NameOutcome {
+    enum class End { given, refused, withdrawn };
+
+    End end = End::given;
+    std::string why{};
+};
+
 struct NameEntered : tal::Event {
     NameEntered(std::optional<tal::Path> was, tal::Path now, bool empty_file = false) : from(std::move(was)), to(std::move(now)), file(empty_file) {}
 
     std::optional<tal::Path> from;
     tal::Path to;
     bool file;
+    tal::Pending<NameOutcome> outcome;
 };
 
 class Nameable {
@@ -58,12 +68,6 @@ public:
     virtual bool rename() = 0;
 
     virtual bool make_folder() = 0;
-
-    virtual void answer_refusal(std::string why) = 0;
-
-    virtual void answer_given() = 0;
-
-    virtual void abandon() = 0;
 
     [[nodiscard]] virtual const tal::Port<tal::fs::Files>& files() const = 0;
 

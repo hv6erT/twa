@@ -437,6 +437,13 @@ void FolderCard::take_typed(const std::string& text) {
 void FolderCard::take_entered(const std::string& text, bool left) {
     if (!naming_) return;
 
+    // The name entered is asked to be given: whether it is comes first.
+    if (naming_->asked) {
+        naming_->left = naming_->left || left;
+
+        return;
+    }
+
     take_typed(text);
     naming_->left = left;
 
@@ -453,31 +460,36 @@ void FolderCard::take_entered(const std::string& text, bool left) {
     }
 
     const std::string fresh = naming_->file ? fresh_file(taken()) : fresh_folder(taken());
+
+    naming_->asked = true;
+
     NameEntered told_on{naming_->from, folder_ / (text.empty() ? fresh : text), naming_->file};
 
+    names_.run(take_named(told_on.outcome));
     tell(told_on);
 }
 
-// The name entered could not be given, for `why`: it stands as the flaw (`NamingChanged`) for a
-// better one, or, the focus gone, the naming ends.
-void FolderCard::answer_refusal(std::string why) {
-    if (!naming_) return;
+// Waits for the outcome of the name entered: given, the naming ends (the folder is read again by
+// who gave it); withdrawn, it is given up; refused, why stands as the flaw (`NamingChanged`) for a
+// better one, or, the focus gone, the naming ends. A naming that ends first lets the wait go
+// (`end_naming`).
+tal::Task<void> FolderCard::take_named(tal::Pending<NameOutcome> outcome) {
+    tal::Task<NameOutcome> answered = outcome.task();
+    const NameOutcome got = co_await std::move(answered);
 
-    if (naming_->left) {
-        abandon();
+    if (got.end != NameOutcome::End::refused || naming_->left) {
+        end_naming(got.end != NameOutcome::End::given);
 
-        return;
+        co_return;
     }
 
-    naming_->flaw = std::move(why);
+    naming_->asked = false;
+    naming_->flaw = got.why;
 
     NamingChanged told_on;
 
     tell(told_on);
 }
-
-// The name was given: the naming ends (the folder is read again by who gave it).
-void FolderCard::answer_given() { end_naming(false); }
 
 // The naming is given up: the row of a new folder goes, the cursor back where it stood, and the
 // name stays as it was.
@@ -494,6 +506,7 @@ void FolderCard::end_naming(bool back) {
     const std::size_t was = naming_->back;
 
     naming_.reset();
+    names_.cancel();
 
     if (made) {
         std::set<std::size_t> moved_marks;
@@ -1809,10 +1822,11 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         drop_recall();
 
         if (locked && decryptable(*locked)) {
-            PasswordAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this()), *locked, to, PasswordAsked::After::enter};
+            PasswordAsked asked{files_, *locked};
 
             tell_restated();
             tell(asked);
+            asides_.run(enter_unlocked(asked.key, *locked, std::move(to)));
 
             co_return;
         }
@@ -2235,9 +2249,13 @@ tal::Task<void> FolderCard::enter_aside(tal::Path one) {
         const std::optional<std::size_t> at = archive ? archive->found(inner_of(*archive, one)) : std::nullopt;
 
         if (at && archive->members()[*at].refusal == tal::archive::Refusal::encrypted && decryptable(archive->where())) {
-            PasswordAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this()), archive->where(), one, PasswordAsked::After::enter_aside};
+            PasswordAsked asked{files_, archive->where()};
 
             tell(asked);
+
+            tal::Task<bool> unlocking = keep_key(asked.key, archive->where());
+
+            if (co_await std::move(unlocking)) asides_.run(enter_aside(one));
 
             co_return;
         }
@@ -2257,15 +2275,25 @@ tal::Task<void> FolderCard::enter_aside(tal::Path one) {
     go(unpacked);
 }
 
-// The archive `archive` unlocked by `key` for this card, which holds the key while it stays in the
-// archive, and then the step that asked for its password taken again: `to` entered, or unpacked
-// aside and entered (`after`).
-void FolderCard::unlocked(tal::fs::Archives::Key key, tal::Path archive, tal::Path to, PasswordAsked::After after) {
-    key_ = std::move(key);
+// Waits for the key of `archive` asked for (`PasswordAsked`), which the card holds while it stays
+// in the archive; whether one came.
+tal::Task<bool> FolderCard::keep_key(tal::Pending<std::optional<tal::fs::Archives::Key>> given, tal::Path archive) {
+    tal::Task<std::optional<tal::fs::Archives::Key>> answered = given.task();
+    std::optional<tal::fs::Archives::Key> key = co_await std::move(answered);
+
+    if (!key) co_return false;
+
+    key_ = std::move(*key);
     key_place_ = std::move(archive);
 
-    if (after == PasswordAsked::After::enter) go(std::move(to));
-    else asides_.run(enter_aside(std::move(to)));
+    co_return true;
+}
+
+// Enters `to` once the key of `archive`, which holds it, comes (`keep_key`).
+tal::Task<void> FolderCard::enter_unlocked(tal::Pending<std::optional<tal::fs::Archives::Key>> given, tal::Path archive, tal::Path to) {
+    tal::Task<bool> unlocking = keep_key(std::move(given), std::move(archive));
+
+    if (co_await std::move(unlocking)) go(std::move(to));
 }
 
 // The archive `archive`, which this card shows, unlocked elsewhere by `key`: the card holds the key
