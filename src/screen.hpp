@@ -148,6 +148,8 @@ public:
 
     void show_column_menu(FolderCard& card, tal::Spot at);
 
+    void divide_pane(Side side);
+
     void move_card(const std::weak_ptr<Card>& held);
 
     void show_history_menu();

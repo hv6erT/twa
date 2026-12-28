@@ -95,6 +95,10 @@
     "tree": "Tree",
     "card-next": "Next card",
     "card-previous": "Previous card",
+    "card-beside-left": "Card to a new pane on the left",
+    "card-beside-right": "Card to a new pane on the right",
+    "card-beside-up": "Card to a new pane at the top",
+    "card-beside-down": "Card to a new pane at the bottom",
     "options": "Options",
     "keys": "Keyboard shortcuts",
     "properties-check": "Properties: check (reads the files whole)",
@@ -454,6 +458,7 @@
     "help": "Help",
     "sort": "Sort",
     "pane": "Pane",
+    "card-beside": "Card to a new pane",
     "guide": "Help"
   },
   "history": "History",
@@ -1468,6 +1473,7 @@
     "new-card": "New card",
     "already": "Here already",
     "move-here": "Move here",
+    "new-pane": "New pane",
     "open": "Where to open “{}”?",
     "move": "Where to move “{}”?",
     "key": "N"
@@ -2722,6 +2728,7 @@
     "open": "Open a card",
     "new-card": "{}  a new folder card",
     "carry": "drag a card here from another pane",
+    "too-small": "The pane is too small to divide.",
     "layout": "{}  changes the layout of the panes"
   },
   "bin": {
@@ -2733,6 +2740,10 @@
     "trash": "trash",
     "closing": "closing",
     "pane": "pane {}",
+    "new-left": "new pane on the left",
+    "new-right": "new pane on the right",
+    "new-up": "new pane at the top",
+    "new-down": "new pane at the bottom",
     "layouts": "layouts",
     "seat": "layout {}, cell {}"
   },

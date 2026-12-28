@@ -12,8 +12,10 @@ of an entry, a console, the card of a library item, the queue, the journal. Tab 
 to the next and the previous pane, Alt+1 … Alt+9 to the pane of that number, Ctrl+PgDn and
 Ctrl+PgUp to the next and the previous card. Alt+T opens a new card, Alt+W closes it. F9 chooses a
 layout (one pane, two columns, a grid of four and others); a border between panes drags with the
-mouse, and a card carried to the edge of a pane makes a new pane there. A card also closes when
-dropped on the foot of the screen, which says "Close the card" while a card is carried.
+mouse, and a card dropped near the edge of a pane gets a pane of its own there, when both halves
+have room; the commands "Card to a new pane…" do the same and take keys of your own. A pane whose
+last card goes is gone too, its room back to the pane beside it; the only pane stays. A card also
+closes when dropped on the foot of the screen, which says "Close the card" while a card is carried.
 
 A click on an entry marks it alone, Ctrl and a click marks one more or one less, Shift and a click a
 run, and a click below the last row none. Before each name stands the sign of its kind (folder,

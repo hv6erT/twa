@@ -129,7 +129,7 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
     SAME(tal::workspace::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
     OUGHT(tal::workspace::seated(3, 0, 0).empty());
 
-    space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, "cols2");
+    space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, tal::workspace::layout_of("cols2")->shape);
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     scene.show(document);
     QUIETED(desk.loop);
@@ -187,17 +187,16 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
         SAME(space.layout(), one.id);
     }
 
-    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"})}, "cols2");
+    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"})}, tal::workspace::layout_of("cols2")->shape);
     (void)space.focus(2);
     space.lay("one");
 
     SAME(piles(space), std::vector<std::string>{"a,b,*c"});
 
-    THREW(space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, "one"));
-    THREW(space.hold({decked(desk, {"/a"})}, "sideways"));
+    THREW(space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, tal::workspace::Shape{}));
     SAME(piles(space), std::vector<std::string>{"a,b,*c"});
 
-    space.hold({Deck{}}, "one");
+    space.hold({Deck{}}, tal::workspace::layout_of("one")->shape);
 
     SAME(piles(space), std::vector<std::string>{""});
     OUGHT(space.panes()[0]->view() == nullptr);
@@ -219,7 +218,7 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"}), decked(desk, {"/d"}), decked(desk, {"/c"})}, "grid4");
+    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"}), decked(desk, {"/d"}), decked(desk, {"/c"})}, tal::workspace::layout_of("grid4")->shape);
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -299,7 +298,7 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
     Workspace& space = document.children().add<Workspace>();
     Counted counted{space};
 
-    space.hold({decked(desk, {"/a", "/b"}), decked(desk, {"/c"})}, "cols2");
+    space.hold({decked(desk, {"/a", "/b"}), decked(desk, {"/c"})}, tal::workspace::layout_of("cols2")->shape);
     scene.show(document);
     QUIETED(desk.loop);
 
@@ -382,22 +381,21 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
 
     OUGHT(space.move(*right.cards()[0], left, std::nullopt));
 
-    SAME(piles(space), (std::vector<std::string>{"b,e,*c", ""}));
-    SAME(space.last_folder(right), std::optional<tal::Path>{tal::Path{"/c"}});
+    SAME(piles(space), std::vector<std::string>{"b,e,*c"});
     SAME(space.active(), &left);
 
     while (!left.cards().empty()) OUGHT(space.close(*left.cards()[0]));
 
     scene.wait(0ms);
 
-    SAME(piles(space), (std::vector<std::string>{"", ""}));
+    SAME(piles(space), std::vector<std::string>{""});
     SAME(space.last_folder(left), std::optional<tal::Path>{tal::Path{"/c"}});
     OUGHT(within(document.focused(), left));
     OUGHT(document.focused() != &left);
 
     (void)space.add(carded(desk, "/a"), left);
 
-    SAME(piles(space), (std::vector<std::string>{"*a", ""}));
+    SAME(piles(space), std::vector<std::string>{"*a"});
 }
 
 // A choice of panes veils every pane with what choosing it does: opening a folder the active pane
@@ -415,7 +413,7 @@ TRIAL("Workspace: a pane chosen") {
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, "cols2");
+    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, tal::workspace::layout_of("cols2")->shape);
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "target", "style": {"veil": true}},
         {"select": "target:hover", "style": {"reverse": true}}], "glyphs": {}})"));
     scene.show(document);
@@ -510,7 +508,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"}), decked(desk, {"/a"})}, "left1");
+    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"}), decked(desk, {"/a"})}, tal::workspace::layout_of("left1")->shape);
     scene.show(document);
     QUIETED(desk.loop);
     (void)space.focus(3);
@@ -531,7 +529,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
     Workspace& other = document.children().add<Workspace>();
 
     SAME(made.active, std::size_t{3});
-    other.hold(std::move(made.decks), made.layout, std::move(made.parts));
+    other.hold(std::move(made.decks), made.shape);
     QUIETED(desk.loop);
 
     SAME(tal::json::written(other.saved()).substr(0, first.find("\"active\"")), first.substr(0, first.find("\"active\"")));
@@ -566,7 +564,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
         R"({"root": {"split": {"axis": "down", "parts": [0, "x"], "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}, {"kind": "folder", "path": "/c"}], "shown": 8}}, {"pane": {"tabs": [{"kind": "folder", "path": "/b"}]}}]}}, "active": 2})");
     const twa::Arrangement converted = twa::arranged(old, files, options);
 
-    SAME(converted.layout, std::string{"rows2"});
+    SAME(tal::workspace::layout_of(converted.shape)->id, std::string{"rows2"});
     SAME(converted.decks.size(), std::size_t{2});
     SAME(converted.decks[0].cards.size(), std::size_t{2});
     SAME(converted.decks[0].shown, std::size_t{1});
@@ -576,7 +574,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
         R"({"root": {"split": {"axis": "across", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})");
     const twa::Arrangement wide = twa::arranged(five, files, options);
 
-    SAME(wide.layout, std::string{"grid4"});
+    SAME(tal::workspace::layout_of(wide.shape)->id, std::string{"grid4"});
     SAME(wide.decks.size(), std::size_t{4});
     SAME(wide.decks[3].cards.size(), std::size_t{2});
 
@@ -584,7 +582,9 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
                               R"({"root": {"split": {"axis": "down", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})"}) {
         const twa::Arrangement one = twa::arranged(tal::json::parsed(shape), files, options);
 
-        OUGHT(one.layout == "one" || one.layout == "left1" || one.layout == "top1");
+        const std::string laid = tal::workspace::layout_of(one.shape)->id;
+
+        OUGHT(laid == "one" || laid == "left1" || laid == "top1");
     }
 
     const twa::Arrangement past = twa::arranged(tal::json::parsed(R"({"layout": "one", "panes": [{"cards": [{"kind": "folder", "path": "/a"}]}, {"cards": [{"kind": "folder", "path": "/b"}], "shown": 5}]})"), files, options);
@@ -608,13 +608,13 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
 
     const twa::Arrangement odd = twa::arranged(tal::json::parsed(R"({"layout": "one", "panes": [{"cards": [{"kind": "folder", "path": "/a"}]}], "parts": [0, "x", 2]})"), files, options);
 
-    SAME(odd.parts, (std::vector<double>{1, 1, 2}));
+    OUGHT(odd.shape.parts.empty());
 
     const twa::Arrangement empty = twa::arranged(tal::json::parsed(R"({"layout": "cols2", "panes": [{"cards": [], "shown": 3}, {"cards": [{"kind": "folder", "path": "/a"}]}]})"), files, options);
 
     OUGHT(empty.decks[0].cards.empty());
     SAME(empty.decks[0].shown, std::size_t{0});
-    other.hold({Deck{}, decked(desk, {"/b"})}, "cols2");
+    other.hold({Deck{}, decked(desk, {"/b"})}, tal::workspace::layout_of("cols2")->shape);
     SAME(other.saved().find("panes")->at(0).find("cards")->size(), std::size_t{0});
 }
 
@@ -633,7 +633,7 @@ TRIAL("Workspace: cards that follow point at their panes") {
     const auto preview = std::make_shared<twa::PreviewCard>(tal::Port<tal::fs::Files>{desk.memory});
 
     preview->follow(*source);
-    space.hold({decked(desk, {"/b"}), Deck{{source, preview}, 1}}, "cols2");
+    space.hold({decked(desk, {"/b"}), Deck{{source, preview}, 1}}, tal::workspace::layout_of("cols2")->shape);
     scene.show(document);
     QUIETED(desk.loop);
 

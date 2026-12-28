@@ -90,7 +90,7 @@ struct Stripped {
         for (const char* one : {"/a", "/b", "/c", "/d"}) desk.make_folder(one);
 
         space = &document.children().add<Workspace>();
-        space->hold({twa::Deck{{folder_of(desk, "/a"), folder_of(desk, "/b"), folder_of(desk, "/c")}, 0}, twa::Deck{{folder_of(desk, "/d")}, 0}}, "cols2");
+        space->hold({twa::Deck{{folder_of(desk, "/a"), folder_of(desk, "/b"), folder_of(desk, "/c")}, 0}, twa::Deck{{folder_of(desk, "/d")}, 0}}, tal::workspace::layout_of("cols2")->shape);
         document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "pane:mark::card", "style": {"under": true}},
             {"select": "pane:current:mark::card", "style": {"bold": true}}, {"select": "pane:hover::close", "style": {"reverse": true}}, {"select": "target", "style": {"veil": true}},
             {"select": "target:drag", "style": {"reverse": true}}], "glyphs": {}})"));
@@ -444,10 +444,10 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     scene.click({column_of(scene, 0, " d ") + 1, 0}, MouseButton::middle);
     scene.wait(0ms);
 
-    OUGHT(here.right().cards().empty());
-    SAME(here.space->last_folder(here.right()), std::optional<Path>{Path{"/d"}});
+    SAME(space.panes().size(), std::size_t{1});
     OUGHT(scene.row(0).find(" d ") == std::string::npos);
 
+    space.lay("cols2");
     (void)space.add(folder_of(desk, "/d"), here.right());
     scene.wait(0ms);
 
@@ -556,10 +556,13 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     scene.wait(0ms);
 
     SAME(titles(here.left()), (std::vector<std::string>{"b", "d", "a"}));
-    OUGHT(here.right().cards().empty());
-    OUGHT(here.right().card() == nullptr && here.right().view() == nullptr);
-    SAME(here.space->last_folder(here.right()), std::optional<Path>{Path{"/a"}});
+    SAME(space.panes().size(), std::size_t{1});
     SAME(space.active(), &here.left());
+
+    space.lay("cols2");
+    scene.wait(0ms);
+
+    OUGHT(here.right().card() == nullptr && here.right().view() == nullptr);
     OUGHT(scene.row(0).find(" a ") < scene.row(0).find("┌2"));
     OUGHT(column_of(scene, 5, twa::said::panes::open()) > 40);
 
@@ -599,7 +602,7 @@ TRIAL("Workspace: a card carried to a pane") {
     const std::shared_ptr<Card> b = folder_of(desk, "/b");
 
     lifter.set_share(tal::Share{0, 4});
-    space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/a")}, 0}}, "cols2");
+    space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/a")}, 0}}, tal::workspace::layout_of("cols2")->shape);
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -664,7 +667,7 @@ TRIAL("Workspace: entries carried over a card of a strip") {
     const tal::Hook heard = space.on<twa::Delivered>([&delivered](twa::Delivered& what) { delivered.push_back(what.folder); });
 
     lifter.set_share(tal::Share{0, 4});
-    space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/c")}, 0}}, "cols2");
+    space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/c")}, 0}}, tal::workspace::layout_of("cols2")->shape);
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -734,7 +737,7 @@ TRIAL("Pane: the bar on its edge") {
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold({twa::Deck{{folder_of(desk, "/many")}, 0}}, "one");
+    space.hold({twa::Deck{{folder_of(desk, "/many")}, 0}}, tal::workspace::layout_of("one")->shape);
     scene.show(document);
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {"pane.thumb": "#", "pane.up": "^", "pane.down": "v"}})"));
     QUIETED(desk.loop);
@@ -818,7 +821,7 @@ TRIAL("Gallery: the cursor, the keys and the mouse") {
 
     for (const tal::workspace::Layout& one : tal::workspace::layouts()) all.push_back(one.id);
 
-    twa::Gallery& gallery = document.children().add<twa::Gallery>(twa::pane_words(), all, "rows2");
+    twa::Gallery& gallery = document.children().add<twa::Gallery>(twa::pane_words(), all, "rows2", std::size_t{2});
     std::vector<std::string> picked;
     const tal::Hook hook = gallery.on<twa::LayoutPicked>([&picked](twa::LayoutPicked& what) { picked.push_back(what.layout); });
 
@@ -867,7 +870,7 @@ TRIAL("Gallery: the cursor, the keys and the mouse") {
     SAME(picked, (std::vector<std::string>{"one", "top1", "cols2"}));
     SAME(*gallery.at, std::size_t{1});
 
-    twa::Gallery& some = document.children().add<twa::Gallery>(twa::pane_words(), std::vector<std::string>{"grid4", "nine", "one", "grid4"}, "one");
+    twa::Gallery& some = document.children().add<twa::Gallery>(twa::pane_words(), std::vector<std::string>{"grid4", "nine", "one", "grid4"}, "one", std::size_t{1});
 
     SAME(some.offered(), (std::vector<std::string>{"grid4", "one"}));
     SAME(*some.at, std::size_t{1});

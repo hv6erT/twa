@@ -188,6 +188,8 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
     OUGHT(scene.where("hello from run").value_or(Spot{80, 0}).x < 50);
     SAME(shown.document.focused(), static_cast<tal::Node*>(console->terminal().get()));
 
+    SAME(space.panes().size(), std::size_t{1});
+    space.lay("cols2");
     OUGHT(space.move(*console, *space.panes()[1], std::nullopt));
     settle(desk, scene);
 
@@ -308,7 +310,7 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         settle(desk, scene);
 
         OUGHT(shown.console() == nullptr);
-        SAME(space.panes()[1]->cards().size(), std::size_t{0});
+        SAME(space.panes().size(), std::size_t{1});
 
         space.activate(*space.panes()[0]);
         enter(shown, desk, scene, "long.exe");

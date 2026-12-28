@@ -421,7 +421,7 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
         Shown shown{desk, scene, std::string{R"({"version": 1, "layout": "one", "panes": [{"cards": [{"kind": "folder", "path": "/home/A"}], "shown": 0}]})"}};
 
         OUGHT(shown.layers->top() == shown.screen.get());
-        OUGHT(shown.screen->layout().has_value() && shown.screen->layout()->find(R"("version": 1)") != std::string::npos);
+        OUGHT(shown.screen->layout().has_value() && shown.screen->layout()->find(R"("version": 2)") != std::string::npos);
     }
 
     tal::Document document{scene.time()};

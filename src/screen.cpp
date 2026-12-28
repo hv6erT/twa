@@ -296,7 +296,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
             if (restoring == Restored::folders) keep_folder_cards(made, files_, home_, options_->sorting());
 
             if (restoring != Restored::none) {
-                workspace_->hold(std::move(made.decks), made.layout, std::move(made.parts));
+                workspace_->hold(std::move(made.decks), made.shape);
                 starting_ = made.active;
                 laid = true;
             }
@@ -309,7 +309,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         }
     }
 
-    if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
+    if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, tal::workspace::Shape{});
 
     workspace_->set_favourites(options_->favourites());
     trash_ = std::make_shared<SystemTrash>(files_);
@@ -724,7 +724,8 @@ void Screen::add_folder_command(std::string id, std::function<std::string()> tex
 
 // The commands of the screen, the panes and the cards: the palette, quit, the menu, about; the
 // panes in turn, by number and by side; the layouts; a new card, console, tree, library, its
-// options, tidying and history; a card closed, the next and the previous.
+// options, tidying and history; a card closed, the next and the previous, the card shown moved to a
+// new pane.
 void Screen::add_screen_commands() {
     add_command("palette", [=] { return said::commands::palette(); }, [this] {
         tal::Layers* above = layers();
@@ -777,6 +778,10 @@ void Screen::add_screen_commands() {
     });
     add_command("card-next", [=] { return said::commands::card_next(); }, [this] { workspace_->cycle(false); });
     add_command("card-previous", [=] { return said::commands::card_previous(); }, [this] { workspace_->cycle(true); });
+    add_command("card-beside-left", [=] { return said::commands::card_beside_left(); }, [this] { divide_pane(Side::left); });
+    add_command("card-beside-right", [=] { return said::commands::card_beside_right(); }, [this] { divide_pane(Side::right); });
+    add_command("card-beside-up", [=] { return said::commands::card_beside_up(); }, [this] { divide_pane(Side::up); });
+    add_command("card-beside-down", [=] { return said::commands::card_beside_down(); }, [this] { divide_pane(Side::down); });
 }
 
 // The commands of folders: up, go, back, forward, refresh (a card of properties again), the sizes
@@ -1142,7 +1147,7 @@ tal::Task<void> Screen::open_card_at(std::weak_ptr<OpenForm> form, std::weak_ptr
 // out as for any choice, and the card goes into the pane of the cell picked, shown there.
 void Screen::show_layouts(std::shared_ptr<Card> carried) {
     const std::weak_ptr<Card> held = carried;
-    auto form = std::make_shared<LayoutsForm>(pane_words(), options_->offered(), workspace_->layout(), carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
+    auto form = std::make_shared<LayoutsForm>(pane_words(), options_->offered(), workspace_->layout(), workspace_->panes().size(), carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
 
     hooks_.add(form->on<LayoutPicked>([this, held](LayoutPicked& what) {
         const std::shared_ptr<Card> card = held.lock();
@@ -1153,14 +1158,7 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
             return;
         }
 
-        workspace_->lay(what.layout);
-
-        const std::vector<Pane*> panes = workspace_->panes();
-
-        if (*what.cell >= panes.size()) return;
-
-        (void)workspace_->move(*card, *panes[*what.cell], std::nullopt);
-        workspace_->pick(*card);
+        (void)workspace_->lay_for(*card, what.layout, *what.cell);
     }));
 
     if (open_window(form) != nullptr) form->focus_first();
@@ -1540,6 +1538,20 @@ void Screen::show_column_menu(FolderCard& card, tal::Spot at) {
     popup->add_separator();
     choice(said::folder::columns_options(), !card.columned(), std::nullopt);
     pop(popup, at);
+}
+
+// Moves the card the active pane shows into a new pane on its side `side`, the pane divided in half
+// for it; a pane too small for two says so in a window. A pane's only card stays.
+void Screen::divide_pane(Side side) {
+    Pane* pane = workspace_->active();
+
+    if (pane == nullptr || pane->cards().size() < 2) return;
+
+    if (workspace_->move_beside(*pane->card(), *pane, side)) return;
+
+    auto ok = std::make_shared<tal::Action>("OK");
+
+    (void)open_window(std::make_shared<tal::Message>(said::mainmenu::card_beside(), said::panes::too_small(), std::vector<std::shared_ptr<tal::Action>>{ok}));
 }
 
 // "Move to a pane…" of the card `held`: the panes are chosen (a digit, Enter for the active one, a
@@ -2103,6 +2115,9 @@ void Screen::refresh_commands() {
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);
+
+    for (const std::string_view id : {"card-beside-left", "card-beside-right", "card-beside-up", "card-beside-down"}) enable(id, active != nullptr && active->cards().size() > 1);
+
     enable("library-new", card != nullptr && !card->computer() && card->shelf() != Found::library && !recalled);
     enable("library-options", library_->shelved());
     enable("library-tidy", library_->reviewable());

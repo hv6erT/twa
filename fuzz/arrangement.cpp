@@ -36,7 +36,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         twa::Workspace space;
         twa::Arrangement made = twa::arranged(record, tal::Port<tal::fs::Files>{disk}, options);
 
-        space.hold(std::move(made.decks), made.layout, std::move(made.parts));
+        space.hold(std::move(made.decks), made.shape);
 
         while (loop.turn()) {
         }
@@ -49,7 +49,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     twa::Workspace again;
     twa::Arrangement made = twa::arranged(tal::json::parsed(first), tal::Port<tal::fs::Files>{disk}, options);
 
-    again.hold(std::move(made.decks), made.layout, std::move(made.parts));
+    again.hold(std::move(made.decks), made.shape);
 
     while (loop.turn()) {
     }

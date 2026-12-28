@@ -95,6 +95,10 @@
     "tree": "Drzewo",
     "card-next": "Następna karta",
     "card-previous": "Poprzednia karta",
+    "card-beside-left": "Karta do nowego panelu po lewej",
+    "card-beside-right": "Karta do nowego panelu po prawej",
+    "card-beside-up": "Karta do nowego panelu u góry",
+    "card-beside-down": "Karta do nowego panelu na dole",
     "options": "Opcje",
     "keys": "Skróty klawiszowe",
     "properties-check": "Właściwości: sprawdź (czyta całe pliki)",
@@ -468,6 +472,7 @@
     "help": "Pomoc",
     "sort": "Sortuj",
     "pane": "Panel",
+    "card-beside": "Karta do nowego panelu",
     "guide": "Pomoc"
   },
   "history": "Historia",
@@ -1544,6 +1549,7 @@
     "new-card": "Nowa karta",
     "already": "Już tutaj",
     "move-here": "Przenieś tutaj",
+    "new-pane": "Nowy panel",
     "open": "Gdzie otworzyć „{}”?",
     "move": "Dokąd przenieść „{}”?",
     "key": "K"
@@ -2829,6 +2835,7 @@
     "open": "Otwórz kartę",
     "new-card": "{}  nowa karta folderu",
     "carry": "przeciągnij tu kartę z innego panelu",
+    "too-small": "Panel jest za mały, żeby go podzielić.",
     "layout": "{}  zmienia układ paneli"
   },
   "bin": {
@@ -2840,6 +2847,10 @@
     "trash": "kosz",
     "closing": "zamknięcie",
     "pane": "panel {}",
+    "new-left": "nowy panel po lewej",
+    "new-right": "nowy panel po prawej",
+    "new-up": "nowy panel u góry",
+    "new-down": "nowy panel na dole",
     "layouts": "układ",
     "seat": "układ {}, komórka {}"
   },

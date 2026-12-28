@@ -21,6 +21,21 @@ public:
     // By the pointer, a card over a pane.
     [[nodiscard]] std::string to_pane(std::size_t number) const override { return said::drag::pane(std::to_string(number)); }
 
+    // Over the half of a pane a card would get as a pane of its own.
+    [[nodiscard]] std::string make_pane() const override { return said::choose::new_pane(); }
+
+    // By the pointer, a card near the edge `side` of a pane.
+    [[nodiscard]] std::string to_new_pane(tal::workspace::Side side) const override {
+        switch (side) {
+            case tal::workspace::Side::left: return said::drag::new_left();
+            case tal::workspace::Side::right: return said::drag::new_right();
+            case tal::workspace::Side::up: return said::drag::new_up();
+            case tal::workspace::Side::down: return said::drag::new_down();
+        }
+
+        return {};
+    }
+
     // By the pointer, a card over "⊞ Layout".
     [[nodiscard]] std::string to_layouts() const override { return said::drag::layouts(); }
 

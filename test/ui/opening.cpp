@@ -518,7 +518,7 @@ TRIAL("Layout: previews and properties read back") {
     twa::Workspace space;
     twa::Arrangement made = twa::arranged(record, tal::Port<tal::fs::Files>{desk.memory}, std::make_shared<twa::Options>());
 
-    space.hold(std::move(made.decks), made.layout, std::move(made.parts));
+    space.hold(std::move(made.decks), made.shape);
     QUIETED(desk.loop);
 
     const std::vector<twa::Card*> cards = space.cards();
