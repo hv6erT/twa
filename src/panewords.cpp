@@ -7,7 +7,7 @@ namespace twa {
 namespace {
 
 // What the panes, the layouts and the bin say, in the language spoken as they say it.
-class PaneWords : public workspace::Words {
+class PaneWords : public tal::workspace::Words {
 public:
     // The button of an empty pane.
     [[nodiscard]] std::string open_card() const override { return said::panes::open(); }
@@ -52,8 +52,8 @@ public:
 }
 
 // The words of the panes, one for all of twa.
-std::shared_ptr<const workspace::Words> pane_words() {
-    static const std::shared_ptr<const workspace::Words> made = std::make_shared<PaneWords>();
+std::shared_ptr<const tal::workspace::Words> pane_words() {
+    static const std::shared_ptr<const tal::workspace::Words> made = std::make_shared<PaneWords>();
 
     return made;
 }

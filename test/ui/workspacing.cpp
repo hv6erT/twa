@@ -9,6 +9,7 @@
 #include "tal/geometry.hpp"
 #include "tal/json.hpp"
 #include "tal/layout.hpp"
+#include "tal/layouts.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
@@ -19,7 +20,6 @@
 #include "arrangement.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
-#include "workspace/layouts.hpp"
 #include "workspace.hpp"
 #include "preview.hpp"
 #include "options.hpp"
@@ -112,22 +112,22 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
     for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
-    const auto pane_at = [](const std::vector<twa::workspace::Seat>& seats) {
+    const auto pane_at = [](const std::vector<tal::workspace::Seat>& seats) {
         std::vector<int> made;
 
-        for (const twa::workspace::Seat& one : seats) made.push_back(one.pane ? static_cast<int>(*one.pane) : -1);
+        for (const tal::workspace::Seat& one : seats) made.push_back(one.pane ? static_cast<int>(*one.pane) : -1);
 
         return made;
     };
 
-    SAME(pane_at(twa::workspace::seated(2, 4, 1)), (std::vector<int>{0, -1, 1, -1}));
-    SAME(pane_at(twa::workspace::seated(2, 4, std::nullopt)), (std::vector<int>{0, 1, -1, -1}));
-    SAME(pane_at(twa::workspace::seated(1, 3, 0)), (std::vector<int>{-1, 0, -1}));
-    SAME(pane_at(twa::workspace::seated(3, 3, 9)), (std::vector<int>{0, 1, 2}));
-    SAME(twa::workspace::seated(4, 2, 0)[0].joined, (std::vector<std::size_t>{2, 3}));
-    OUGHT(twa::workspace::seated(4, 2, 0)[1].joined.empty());
-    SAME(twa::workspace::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
-    OUGHT(twa::workspace::seated(3, 0, 0).empty());
+    SAME(pane_at(tal::workspace::seated(2, 4, 1)), (std::vector<int>{0, -1, 1, -1}));
+    SAME(pane_at(tal::workspace::seated(2, 4, std::nullopt)), (std::vector<int>{0, 1, -1, -1}));
+    SAME(pane_at(tal::workspace::seated(1, 3, 0)), (std::vector<int>{-1, 0, -1}));
+    SAME(pane_at(tal::workspace::seated(3, 3, 9)), (std::vector<int>{0, 1, 2}));
+    SAME(tal::workspace::seated(4, 2, 0)[0].joined, (std::vector<std::size_t>{2, 3}));
+    OUGHT(tal::workspace::seated(4, 2, 0)[1].joined.empty());
+    SAME(tal::workspace::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
+    OUGHT(tal::workspace::seated(3, 0, 0).empty());
 
     space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, "cols2");
     document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
@@ -180,10 +180,10 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
 
     SAME(space.layout(), std::string{"one"});
 
-    for (const twa::workspace::Layout& one : twa::workspace::layouts()) {
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) {
         space.lay(one.id, 7);
 
-        SAME(space.panes().size(), twa::workspace::panes_of(one.shape));
+        SAME(space.panes().size(), tal::workspace::panes_of(one.shape));
         SAME(space.layout(), one.id);
     }
 

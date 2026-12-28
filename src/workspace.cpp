@@ -14,9 +14,9 @@ namespace twa {
 // (`FolderView::welcome`, `TreeView::welcome`), which tell it as `Delivered`. A pane whose last
 // card went remembers the folder it showed (`last_folder`); entries that landed light no pane
 // anymore.
-Workspace::Workspace() : workspace::Workspace(pane_words()) {
-    heard_.add(on<workspace::Joined>([this](workspace::Joined& what) { give_habits_to(what.card); }));
-    heard_.add(on<workspace::Emptied>([this](workspace::Emptied& what) { keep_last_folder(what.pane, what.last); }));
+Workspace::Workspace() : tal::workspace::Workspace(pane_words()) {
+    heard_.add(on<tal::workspace::Joined>([this](tal::workspace::Joined& what) { give_habits_to(what.card); }));
+    heard_.add(on<tal::workspace::Emptied>([this](tal::workspace::Emptied& what) { keep_last_folder(what.pane, what.last); }));
     heard_.add(on<EntriesLanded>([this](EntriesLanded&) { clear_aims(); }));
 }
 
@@ -33,14 +33,14 @@ Target EntryChoice::offered(const Pane& pane, bool active) const {
 // moves the card `card` moves it.
 void Workspace::choose(Choice one) {
     if (one.kind == Choice::Kind::open) choose(std::make_shared<EntryChoice>(std::move(one)));
-    else choose(std::make_shared<workspace::CardChoice>(pane_words(), one.card, one.kind == Choice::Kind::card));
+    else choose(std::make_shared<tal::workspace::CardChoice>(pane_words(), one.card, one.kind == Choice::Kind::card));
 }
 
 // The kind of the choice under way, or none.
 std::optional<Choice::Kind> Workspace::chosen_kind() const {
     if (choosing() == nullptr) return std::nullopt;
 
-    const auto* card = dynamic_cast<const workspace::CardChoice*>(choosing().get());
+    const auto* card = dynamic_cast<const tal::workspace::CardChoice*>(choosing().get());
 
     if (card == nullptr) return Choice::Kind::open;
 

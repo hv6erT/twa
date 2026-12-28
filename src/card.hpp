@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "tal/card.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
 #include "tal/geometry.hpp"
@@ -13,19 +14,17 @@
 #include "tal/task.hpp"
 #include "tal/trouble.hpp"
 
-#include "workspace/card.hpp"
-
 #include "backedfiles.hpp"
 
 namespace twa {
 
-using workspace::Aiming;
-using workspace::Card;
-using workspace::CloseAsked;
-using workspace::Deck;
-using workspace::Retitled;
-using workspace::View;
-using workspace::Welcome;
+using tal::workspace::Aiming;
+using tal::workspace::Card;
+using tal::workspace::CloseAsked;
+using tal::workspace::Deck;
+using tal::workspace::Retitled;
+using tal::workspace::View;
+using tal::workspace::Welcome;
 
 class Operation;
 

@@ -8,8 +8,7 @@
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
 #include "tal/port.hpp"
-
-#include "workspace/workspace.hpp"
+#include "tal/workspace.hpp"
 
 namespace twa {
 
@@ -26,14 +25,14 @@ struct ReviewedThrown : tal::Event {
     std::size_t item;
 };
 
-class Bin : public workspace::Bin {
+class Bin : public tal::workspace::Bin {
 public:
     enum class Takes { entries, reviewed };
 
     explicit Bin(Takes taking = Takes::entries);
 
 protected:
-    [[nodiscard]] std::optional<workspace::Throwing> throwing(const tal::Carried& load) const override;
+    [[nodiscard]] std::optional<tal::workspace::Throwing> throwing(const tal::Carried& load) const override;
 
     void throw_away(const tal::Carried& load) override;
 

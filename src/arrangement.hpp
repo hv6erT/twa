@@ -10,16 +10,15 @@
 #include "tal/json.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
-
-#include "workspace/workspace.hpp"
+#include "tal/workspace.hpp"
 
 #include "card.hpp"
 #include "options.hpp"
 
 namespace twa {
 
-using workspace::Arrangement;
-using workspace::layout_version;
+using tal::workspace::Arrangement;
+using tal::workspace::layout_version;
 
 [[nodiscard]] std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options);
 

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "tal/layouts.hpp"
 #include "tal/trouble.hpp"
 
 #include "album.hpp"
@@ -19,7 +20,6 @@
 #include "folder.hpp"
 #include "historycard.hpp"
 #include "journal.hpp"
-#include "workspace/layouts.hpp"
 #include "info.hpp"
 #include "preview.hpp"
 #include "properties.hpp"
@@ -200,11 +200,11 @@ tal::json::Value parted(tal::json::Value record, const tal::json::Value& cards) 
     if (many == 0) throw tal::Trouble{tal::Kind::malformed, "The layout: no cards."};
 
     const tal::json::Value* layout = member(record, "layout", tal::json::Kind::string);
-    const workspace::Layout* found = layout != nullptr ? workspace::layout_of(layout->string()) : nullptr;
+    const tal::workspace::Layout* found = layout != nullptr ? tal::workspace::layout_of(layout->string()) : nullptr;
 
     if (found == nullptr) throw tal::Trouble{tal::Kind::malformed, "The layout: no layout twa knows."};
 
-    const std::size_t need = workspace::panes_of(found->shape);
+    const std::size_t need = tal::workspace::panes_of(found->shape);
     std::vector<std::size_t> showed;
 
     if (const tal::json::Value* panes = member(record, "panes", tal::json::Kind::array))
@@ -273,7 +273,7 @@ tal::json::Value parted(tal::json::Value record, const tal::json::Value& cards) 
 }
 
 // The cards of twa out of their records (`card_of`).
-class SavedCards : public workspace::CardSource {
+class SavedCards : public tal::workspace::CardSource {
 public:
     SavedCards(tal::Port<tal::fs::Files> files, std::shared_ptr<Options> options) : files_(std::move(files)), options_(std::move(options)) {}
 
@@ -287,21 +287,21 @@ private:
 
 }
 
-// The decks of the panes out of a saved layout (`workspace::arranged`), its cards those of twa, the
-// card of the options showing `options`. A layout of the time all panes shared one bar of cards
-// (`cards` and the places in `panes`) reads as `parted` says, and one of the old kind (a tree of
-// panes with tabs under "root") as `flattened` does. Anything else throws `Trouble` of kind
+// The decks of the panes out of a saved layout (`tal::workspace::arranged`), its cards those of
+// twa, the card of the options showing `options`. A layout of the time all panes shared one bar of
+// cards (`cards` and the places in `panes`) reads as `parted` says, and one of the old kind (a tree
+// of panes with tabs under "root") as `flattened` does. Anything else throws `Trouble` of kind
 // `malformed`.
 Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
     SavedCards source{std::move(files), options};
 
     if (record.kind() == tal::json::Kind::object) {
-        if (const tal::json::Value* root = member(record, "root", tal::json::Kind::object)) return workspace::arranged(flattened(record, *root), source);
+        if (const tal::json::Value* root = member(record, "root", tal::json::Kind::object)) return tal::workspace::arranged(flattened(record, *root), source);
 
-        if (const tal::json::Value* cards = member(record, "cards", tal::json::Kind::array)) return workspace::arranged(parted(record, *cards), source);
+        if (const tal::json::Value* cards = member(record, "cards", tal::json::Kind::array)) return tal::workspace::arranged(parted(record, *cards), source);
     }
 
-    return workspace::arranged(record, source);
+    return tal::workspace::arranged(record, source);
 }
 
 // Keeps only the folder cards of `made`, each pane's shown card staying shown when it is one; a

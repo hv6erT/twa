@@ -6,12 +6,11 @@
 #include <vector>
 
 #include "tal/fs.hpp"
+#include "tal/layouts.hpp"
 #include "tal/node.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
-
-#include "workspace/layouts.hpp"
-#include "workspace/workspace.hpp"
+#include "tal/workspace.hpp"
 
 #include "card.hpp"
 #include "carried.hpp"
@@ -20,22 +19,22 @@
 
 namespace twa {
 
-using workspace::CardAsked;
-using workspace::CardLifted;
-using workspace::CardMenuAsked;
-using workspace::CardPicked;
-using workspace::CloseHeld;
-using workspace::Gallery;
-using workspace::LayoutAsked;
-using workspace::LayoutPicked;
-using workspace::LayoutsBar;
-using workspace::LayoutsForm;
-using workspace::OpenAsked;
-using workspace::Pane;
-using workspace::PaneChosen;
-using workspace::Shown;
-using workspace::Side;
-using workspace::Target;
+using tal::workspace::CardAsked;
+using tal::workspace::CardLifted;
+using tal::workspace::CardMenuAsked;
+using tal::workspace::CardPicked;
+using tal::workspace::CloseHeld;
+using tal::workspace::Gallery;
+using tal::workspace::LayoutAsked;
+using tal::workspace::LayoutPicked;
+using tal::workspace::LayoutsBar;
+using tal::workspace::LayoutsForm;
+using tal::workspace::OpenAsked;
+using tal::workspace::Pane;
+using tal::workspace::PaneChosen;
+using tal::workspace::Shown;
+using tal::workspace::Side;
+using tal::workspace::Target;
 
 struct Choice {
     enum class Kind { open, card, move };
@@ -50,7 +49,7 @@ struct Choice {
     tal::fs::Entry entry;
 };
 
-struct EntryChoice : workspace::Choice {
+struct EntryChoice : tal::workspace::Choice {
     explicit EntryChoice(twa::Choice made) : opening(std::move(made)) {}
 
     [[nodiscard]] Target offered(const Pane& pane, bool active) const override;
@@ -58,11 +57,11 @@ struct EntryChoice : workspace::Choice {
     twa::Choice opening;
 };
 
-class Workspace : public workspace::Workspace {
+class Workspace : public tal::workspace::Workspace {
 public:
     Workspace();
 
-    using workspace::Workspace::choose;
+    using tal::workspace::Workspace::choose;
 
     void choose(Choice one);
 

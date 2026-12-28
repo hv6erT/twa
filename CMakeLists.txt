@@ -291,20 +291,10 @@ add_library(twa-core STATIC
   src/tree.cpp
   src/vetting.cpp
   src/weighing.cpp
-  src/workspace.cpp
-  src/workspace/bin.cpp
-  src/workspace/card.cpp
-  src/workspace/carriage.cpp
-  src/workspace/gallery.cpp
-  src/workspace/layouts.cpp
-  src/workspace/layoutsbar.cpp
-  src/workspace/pane.cpp
-  src/workspace/saving.cpp
-  src/workspace/view.cpp
-  src/workspace/workspace.cpp)
+  src/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)
-target_link_libraries(twa-core PUBLIC tal-ui tal-net tal-media)
+target_link_libraries(twa-core PUBLIC tal-ui tal-net tal-media tal-workspace)
 
 if(TWA_LIBARCHIVE)
   target_link_libraries(twa-core PUBLIC tal-libarchive)

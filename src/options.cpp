@@ -8,17 +8,17 @@
 #include <system_error>
 #include <utility>
 
-#include "tal/crypto.hpp"
-#include "tal/secrets.hpp"
 #include "tal/controls.hpp"
+#include "tal/crypto.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
+#include "tal/layouts.hpp"
+#include "tal/secrets.hpp"
 #include "tal/style.hpp"
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
 #include "tal/views.hpp"
 
-#include "workspace/layouts.hpp"
 #include "preset.hpp"
 #include "console.hpp"
 #include "founding.hpp"
@@ -80,13 +80,13 @@ std::vector<LayoutOption> Options::layouts() const {
     const std::vector<std::string> hidden = settings_->get(preset::layouts::hidden);
     std::vector<LayoutOption> made;
 
-    const auto known = [&made](const std::string& id) { return workspace::layout_of(id) != nullptr && std::none_of(made.begin(), made.end(), [&id](const LayoutOption& one) { return one.id == id; }); };
+    const auto known = [&made](const std::string& id) { return tal::workspace::layout_of(id) != nullptr && std::none_of(made.begin(), made.end(), [&id](const LayoutOption& one) { return one.id == id; }); };
     const auto shown = [&hidden](const std::string& id) { return std::find(hidden.begin(), hidden.end(), id) == hidden.end(); };
 
     for (const std::string& id : settings_->get(preset::layouts::order))
         if (known(id)) made.push_back(LayoutOption{id, shown(id)});
 
-    for (const workspace::Layout& one : workspace::layouts())
+    for (const tal::workspace::Layout& one : tal::workspace::layouts())
         if (known(one.id)) made.push_back(LayoutOption{one.id, shown(one.id)});
 
     if (std::none_of(made.begin(), made.end(), [](const LayoutOption& one) { return one.shown; })) made.front().shown = true;

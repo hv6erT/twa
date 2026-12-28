@@ -10,6 +10,7 @@
 #include "tal/fs.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
+#include "tal/layouts.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
@@ -19,7 +20,6 @@
 
 #include "desk.hpp"
 #include "panewords.hpp"
-#include "workspace/layouts.hpp"
 #include "options.hpp"
 #include "journal.hpp"
 #include "queue.hpp"
@@ -869,7 +869,7 @@ TRIAL("Options: the layouts read back") {
 
     std::string none = R"({"layouts": {"hidden": [)";
 
-    for (const twa::workspace::Layout& one : twa::workspace::layouts()) none += (none.back() == '[' ? "\"" : ", \"") + one.id + "\"";
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) none += (none.back() == '[' ? "\"" : ", \"") + one.id + "\"";
 
     const twa::Options hidden{twa::trial::settings_of(desk, none + "]}}")};
 

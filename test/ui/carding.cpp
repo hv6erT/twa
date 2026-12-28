@@ -9,6 +9,7 @@
 #include "tal/geometry.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
+#include "tal/layouts.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
@@ -19,7 +20,6 @@
 #include "carried.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
-#include "workspace/layouts.hpp"
 #include "panewords.hpp"
 #include "workspace.hpp"
 #include "queue.hpp"
@@ -140,20 +140,20 @@ TRIAL("CardCarried: the end of the carrying told") {
 TRIAL("Layouts: shapes, cells and trees") {
     std::vector<std::size_t> counts;
 
-    for (const twa::workspace::Layout& one : twa::workspace::layouts()) counts.push_back(twa::workspace::panes_of(one.shape));
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) counts.push_back(tal::workspace::panes_of(one.shape));
 
     SAME(counts, (std::vector<std::size_t>{1, 2, 2, 3, 3, 3, 4, 4}));
-    OUGHT(twa::workspace::layout_of("nine") == nullptr);
-    SAME(twa::workspace::layout_of("grid4")->id, std::string{"grid4"});
+    OUGHT(tal::workspace::layout_of("nine") == nullptr);
+    SAME(tal::workspace::layout_of("grid4")->id, std::string{"grid4"});
 
-    const std::vector<tal::Area> top = twa::workspace::cells(twa::workspace::layout_of("top1")->shape, tal::Area{{2, 1}, {21, 11}});
+    const std::vector<tal::Area> top = tal::workspace::cells(tal::workspace::layout_of("top1")->shape, tal::Area{{2, 1}, {21, 11}});
 
     SAME(top.size(), std::size_t{3});
     OUGHT(top[0] == (tal::Area{{2, 1}, {21, 7}}));
     OUGHT(top[1] == (tal::Area{{2, 8}, {11, 4}}));
     OUGHT(top[2] == (tal::Area{{13, 8}, {10, 4}}));
 
-    const std::vector<tal::Area> three = twa::workspace::cells(twa::workspace::layout_of("cols3")->shape, tal::Area{{0, 0}, {10, 5}});
+    const std::vector<tal::Area> three = tal::workspace::cells(tal::workspace::layout_of("cols3")->shape, tal::Area{{0, 0}, {10, 5}});
 
     OUGHT(three[0] == (tal::Area{{0, 0}, {3, 5}}));
     OUGHT(three[1] == (tal::Area{{3, 0}, {4, 5}}));
@@ -163,15 +163,15 @@ TRIAL("Layouts: shapes, cells and trees") {
 
     for (int one = 0; one < 3; ++one) panes.push_back(std::make_shared<Pane>(twa::pane_words()));
 
-    const std::shared_ptr<tal::Node> tree = twa::workspace::built(twa::workspace::layout_of("left1")->shape, panes);
+    const std::shared_ptr<tal::Node> tree = tal::workspace::built(tal::workspace::layout_of("left1")->shape, panes);
     auto& split = dynamic_cast<tal::Split&>(*tree);
 
     SAME(&*split.children().begin(), panes[0].get());
     SAME(split.part(*panes[0]), 1.0);
     SAME(panes[2]->parent(), panes[1]->parent());
 
-    THREW((void)twa::workspace::built(twa::workspace::layout_of("one")->shape, panes));
-    THREW((void)twa::workspace::built(twa::workspace::layout_of("grid4")->shape, panes));
+    THREW((void)tal::workspace::built(tal::workspace::layout_of("one")->shape, panes));
+    THREW((void)tal::workspace::built(tal::workspace::layout_of("grid4")->shape, panes));
     SAME(twa::named_layout("cols2"), twa::said::layouts::names::cols2());
     SAME(twa::named_layout("nine"), std::string{"nine"});
 }
@@ -816,7 +816,7 @@ TRIAL("Gallery: the cursor, the keys and the mouse") {
     Document document{scene.time()};
     std::vector<std::string> all;
 
-    for (const twa::workspace::Layout& one : twa::workspace::layouts()) all.push_back(one.id);
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) all.push_back(one.id);
 
     twa::Gallery& gallery = document.children().add<twa::Gallery>(twa::pane_words(), all, "rows2");
     std::vector<std::string> picked;

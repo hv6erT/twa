@@ -14,11 +14,12 @@
 
 #include "tal/bytes.hpp"
 #include "tal/crypto.hpp"
-#include "tal/share.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
+#include "tal/layouts.hpp"
 #include "tal/menu.hpp"
+#include "tal/share.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -30,7 +31,6 @@
 #include "comicsources.hpp"
 #include "carried.hpp"
 #include "console.hpp"
-#include "workspace/layouts.hpp"
 #include "library.hpp"
 #include "following.hpp"
 #include "opening.hpp"
@@ -256,7 +256,6 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     top_->show_shortcut(commands_.find("layouts")->key());
 
     if (const std::optional<tal::Key> key = commands_.find("menu")->key()) menu_key_->text = " " + tal::to_string(*key);
-
 
     for (const char* id : {"palette", "folder-go"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
@@ -751,7 +750,7 @@ void Screen::add_screen_commands() {
 
     add_command("layouts", [=] { return said::commands::layouts(); }, [this] { show_layouts(); });
 
-    for (const workspace::Layout& one : workspace::layouts()) {
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) {
         const std::string id = one.id;
 
         add_command("layout-" + id, [=] { return said::commands::layout(named_layout(id)); }, [this, id] { workspace_->lay(id); });
@@ -2144,7 +2143,6 @@ void Screen::refresh_commands() {
 
     enable("properties-compare", (properties_card() != nullptr && properties_card()->entries().size() == 2) || (difference != nullptr && difference->here && difference->there && difference->found != Difference::Found::unreadable));
     enable("compare-with", card != nullptr && card->in_folder() && !recalled);
-
 
     menu_->check("hidden", options_->listing().hidden);
 

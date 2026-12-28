@@ -17,9 +17,9 @@
 
 namespace twa {
 
-using workspace::Carriage;
-using workspace::CardCarried;
-using workspace::CardLanded;
+using tal::workspace::Carriage;
+using tal::workspace::CardCarried;
+using tal::workspace::CardLanded;
 
 class FolderCard;
 class IntakeForm;
