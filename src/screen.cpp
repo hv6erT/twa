@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -694,32 +694,79 @@ void Screen::begin() {
         (void)above->open(std::make_shared<tal::Message>(said::title(), joined, std::vector<std::shared_ptr<tal::Action>>{std::make_shared<tal::Action>("OK")}));
 }
 
-// The commands with their keys, each hooked to what it does; each command's text comes from what
-// says it in the language spoken (`worded`, again after a change of language).
+// The commands with their keys, each hooked to what it does, and then their texts in the language
+// spoken (`word_commands`).
 void Screen::add_commands() {
     add_screen_commands();
     add_folder_commands();
     add_properties_commands();
     add_file_commands();
     add_sorting_commands();
+    word_commands();
 }
 
-// Adds the command `id` with its key, its text from `text` (kept for a change of language), doing
-// `what` when it runs.
-void Screen::add_command(std::string id, std::function<std::string()> text, std::function<void()> what) {
+// Adds the command `id` with its key, without a text yet, and gives its action, whose `Run` is
+// hooked to what it does.
+std::shared_ptr<tal::Action> Screen::add_command(std::string id) {
     const std::optional<tal::Key> key = options_->key(id);
-    const std::shared_ptr<tal::Action> made = commands_.add(id, text(), key);
 
-    wording_.emplace_back(std::move(id), std::move(text));
-    hooks_.add(made->on<tal::Run>([what = std::move(what)](tal::Run&) { what(); }));
+    return commands_.add(std::move(id), {}, key);
 }
 
-// Adds the command `id` as `add_command` does, doing `what` with the folder card of the active
-// pane, when there is one.
-void Screen::add_folder_command(std::string id, std::function<std::string()> text, std::function<void(FolderCard&)> what) {
-    add_command(std::move(id), std::move(text), [this, what = std::move(what)] {
-        if (FolderCard* card = folder_card()) what(*card);
-    });
+// The text of every command by its id, in the language spoken: a column of a library by what the
+// library of the active folder card holds.
+std::map<std::string, std::string> Screen::command_texts() const {
+    std::map<std::string, std::string> made{
+        {"palette", said::commands::palette()}, {"quit", said::commands::quit()}, {"menu", said::commands::menu()}, {"about", said::commands::about()},
+        {"pane-next", said::commands::pane_next()}, {"pane-previous", said::commands::pane_previous()}, {"layouts", said::commands::layouts()}, {"pane-left", said::commands::pane_left()},
+        {"pane-right", said::commands::pane_right()}, {"pane-up", said::commands::pane_up()}, {"pane-down", said::commands::pane_down()}, {"card-new", said::commands::card_new()},
+        {"console-new", said::commands::console_new()}, {"tree", said::commands::tree()}, {"library-new", said::commands::library_new()},
+        {"library-options", said::commands::library_options()}, {"library-tidy", said::commands::library_tidy()}, {"library-history", said::commands::library_history()},
+        {"library-trash", said::commands::library_trash()}, {"card-close", said::commands::card_close()}, {"card-next", said::commands::card_next()},
+        {"card-previous", said::commands::card_previous()}, {"card-beside-left", said::commands::card_beside_left()}, {"card-beside-right", said::commands::card_beside_right()},
+        {"card-beside-up", said::commands::card_beside_up()}, {"card-beside-down", said::commands::card_beside_down()}, {"folder-up", said::commands::folder_up()},
+        {"go-to-file", said::commands::go_to_file()}, {"folder-go", said::commands::folder_go()}, {"folder-back", said::commands::folder_back()},
+        {"folder-forward", said::commands::folder_forward()}, {"folder-refresh", said::commands::folder_refresh()}, {"folder-sizes", said::commands::folder_sizes()},
+        {"select-toggle", said::commands::select_toggle()}, {"select-up", said::commands::select_up()}, {"select-down", said::commands::select_down()},
+        {"select-all", said::commands::select_all()}, {"select-none", said::commands::select_none()}, {"select-shown", said::commands::select_shown()},
+        {"unselect-shown", said::commands::unselect_shown()}, {"select-invert", said::commands::select_invert()}, {"open", said::commands::open()}, {"open-in", said::commands::open_in()},
+        {"open-with", said::commands::open_with()}, {"filter", said::commands::filter()}, {"hidden", said::commands::hidden()}, {"preview", said::commands::preview()},
+        {"properties", said::commands::properties()}, {"properties-editable", said::commands::properties_editable()}, {"properties-changed", said::commands::properties_changed()},
+        {"properties-filled", said::commands::properties_filled()}, {"properties-differing", said::commands::properties_differing()},
+        {"properties-compare", said::commands::properties_compare()}, {"properties-pin", said::commands::properties_pin()}, {"properties-check", said::commands::properties_check()},
+        {"properties-report", said::commands::properties_report()}, {"properties-musicbrainz", said::commands::properties_musicbrainz()}, {"carry", said::commands::carry()},
+        {"unfollow", said::commands::unfollow()}, {"history", said::commands::history()}, {"copy", said::commands::copy()}, {"cut", said::commands::cut()},
+        {"copy-path", said::commands::copy_path()}, {"copy-name", said::commands::copy_name()}, {"paste", said::commands::paste()}, {"paste-link", said::commands::paste_link()},
+        {"copy-to", said::commands::copy_to()}, {"move-to", said::commands::move_to()}, {"trash", said::commands::trash()}, {"erase", said::commands::erase()},
+        {"trash-go", said::commands::trash_go()}, {"restore", said::commands::restore()}, {"restore-to", said::commands::restore_to()}, {"unpack-here", said::commands::unpack_here()},
+        {"unpack-named", said::commands::unpack_named()}, {"unpack-to", said::commands::unpack_to()}, {"pack", said::commands::pack()}, {"compare-with", said::commands::compare_with()},
+        {"empty-trash", said::commands::empty_trash()}, {"rename", said::commands::rename()}, {"folder-new", said::commands::folder_new()}, {"file-new", said::commands::file_new()},
+        {"edit", said::commands::edit()}, {"eject", said::commands::eject()}, {"elevation-end", said::commands::elevation_end()}, {"queue", said::commands::queue()},
+        {"undo", said::commands::undo()}, {"redo", said::commands::redo()}, {"journal", said::commands::journal()}, {"options", said::commands::options()}, {"keys", said::commands::keys()},
+        {"queue-clear", said::commands::queue_clear()}, {"sort-next", said::commands::sort_next()}, {"sort-reverse", said::commands::sort_reverse()},
+        {"sort-name", said::commands::sort_name()}, {"sort-size", said::commands::sort_size()}, {"sort-modified", said::commands::sort_modified()},
+        {"sort-created", said::commands::sort_created()}};
+
+    for (std::size_t number = 1; number <= 9; ++number) made.emplace("pane-" + std::to_string(number), said::commands::pane_number(std::to_string(number)));
+
+    for (const tal::workspace::Layout& one : tal::workspace::layouts()) made.emplace("layout-" + std::string{one.id}, said::commands::layout(named_layout(one.id)));
+
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+    const std::optional<Holding> holding = known != nullptr ? std::optional<Holding>{known->library().holding} : std::nullopt;
+
+    for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format},
+                                 std::pair{"sort-series", Order::series}, std::pair{"sort-narrator", Order::narrator}})
+        made.emplace(id, said::commands::sort_column(order_title(by, holding)));
+
+    return made;
+}
+
+// Gives every command its text in the language spoken (`command_texts`).
+void Screen::word_commands() {
+    const std::map<std::string, std::string> texts = command_texts();
+
+    for (const std::string& id : commands_.ids()) commands_.find(id)->set_text(texts.at(id));
 }
 
 // The commands of the screen, the panes and the cards: the palette, quit, the menu, about; the
@@ -727,131 +774,149 @@ void Screen::add_folder_command(std::string id, std::function<std::string()> tex
 // options, tidying and history; a card closed, the next and the previous, the card shown moved to a
 // new pane.
 void Screen::add_screen_commands() {
-    add_command("palette", [=] { return said::commands::palette(); }, [this] {
+    hooks_.add(add_command("palette")->on<tal::Run>([this](tal::Run&) {
         tal::Layers* above = layers();
 
         if (above == nullptr || palette_->parent() != nullptr) return;
 
         refresh_commands();
         (void)above->open(palette_);
-    });
+    }));
 
-    add_command("quit", [=] { return said::commands::quit(); }, [this] { quit(); });
-    add_command("menu", [=] { return said::commands::menu(); }, [this] {
+    hooks_.add(add_command("quit")->on<tal::Run>([this](tal::Run&) { quit(); }));
+    hooks_.add(add_command("menu")->on<tal::Run>([this](tal::Run&) {
         refresh_commands();
         menubar_->open(0);
-    });
-    add_command("about", [=] { return said::commands::about(); }, [this] { show_about(); });
+    }));
+    hooks_.add(add_command("about")->on<tal::Run>([this](tal::Run&) { show_about(); }));
 
-    add_command("pane-next", [=] { return said::commands::pane_next(); }, [this] { workspace_->activate_next(false); });
-    add_command("pane-previous", [=] { return said::commands::pane_previous(); }, [this] { workspace_->activate_next(true); });
+    hooks_.add(add_command("pane-next")->on<tal::Run>([this](tal::Run&) { workspace_->activate_next(false); }));
+    hooks_.add(add_command("pane-previous")->on<tal::Run>([this](tal::Run&) { workspace_->activate_next(true); }));
 
     for (std::size_t number = 1; number <= 9; ++number)
-        add_command("pane-" + std::to_string(number), [=] { return said::commands::pane_number(std::to_string(number)); }, [this, number] { (void)workspace_->focus(number); });
+        hooks_.add(add_command("pane-" + std::to_string(number))->on<tal::Run>([this, number](tal::Run&) { (void)workspace_->focus(number); }));
 
-    add_command("layouts", [=] { return said::commands::layouts(); }, [this] { show_layouts(); });
+    hooks_.add(add_command("layouts")->on<tal::Run>([this](tal::Run&) { show_layouts(); }));
 
     for (const tal::workspace::Layout& one : tal::workspace::layouts()) {
         const std::string id = one.id;
 
-        add_command("layout-" + id, [=] { return said::commands::layout(named_layout(id)); }, [this, id] { workspace_->lay(id); });
+        hooks_.add(add_command("layout-" + id)->on<tal::Run>([this, id](tal::Run&) { workspace_->lay(id); }));
     }
 
-    add_command("pane-left", [=] { return said::commands::pane_left(); }, [this] { (void)workspace_->focus(Side::left); });
-    add_command("pane-right", [=] { return said::commands::pane_right(); }, [this] { (void)workspace_->focus(Side::right); });
-    add_command("pane-up", [=] { return said::commands::pane_up(); }, [this] { (void)workspace_->focus(Side::up); });
-    add_command("pane-down", [=] { return said::commands::pane_down(); }, [this] { (void)workspace_->focus(Side::down); });
-    add_command("card-new", [=] { return said::commands::card_new(); }, [this] {
+    hooks_.add(add_command("pane-left")->on<tal::Run>([this](tal::Run&) { (void)workspace_->focus(Side::left); }));
+    hooks_.add(add_command("pane-right")->on<tal::Run>([this](tal::Run&) { (void)workspace_->focus(Side::right); }));
+    hooks_.add(add_command("pane-up")->on<tal::Run>([this](tal::Run&) { (void)workspace_->focus(Side::up); }));
+    hooks_.add(add_command("pane-down")->on<tal::Run>([this](tal::Run&) { (void)workspace_->focus(Side::down); }));
+    hooks_.add(add_command("card-new")->on<tal::Run>([this](tal::Run&) {
         if (Pane* pane = workspace_->active()) (void)workspace_->add(fresh(pane), *pane);
-    });
-    add_command("console-new", [=] { return said::commands::console_new(); }, [this] { open_shell(); });
-    add_command("tree", [=] { return said::commands::tree(); }, [this] { show_tree(); });
-    add_command("library-new", [=] { return said::commands::library_new(); }, [this] { library_->open_founding(); });
-    add_command("library-options", [=] { return said::commands::library_options(); }, [this] {
+    }));
+    hooks_.add(add_command("console-new")->on<tal::Run>([this](tal::Run&) { open_shell(); }));
+    hooks_.add(add_command("tree")->on<tal::Run>([this](tal::Run&) { show_tree(); }));
+    hooks_.add(add_command("library-new")->on<tal::Run>([this](tal::Run&) { library_->open_founding(); }));
+    hooks_.add(add_command("library-options")->on<tal::Run>([this](tal::Run&) {
         if (library_->shelved()) show_options(OptionsPart::library);
-    });
-    add_command("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { review_library(); });
-    add_command("library-history", [=] { return said::commands::library_history(); }, [this] { library_->show_history(); });
-    add_command("library-trash", [=] { return said::commands::library_trash(); }, [this] { works_.run(library_->show_trash(options_->sorting())); });
-    add_command("card-close", [=] { return said::commands::card_close(); }, [this] {
+    }));
+    hooks_.add(add_command("library-tidy")->on<tal::Run>([this](tal::Run&) { review_library(); }));
+    hooks_.add(add_command("library-history")->on<tal::Run>([this](tal::Run&) { library_->show_history(); }));
+    hooks_.add(add_command("library-trash")->on<tal::Run>([this](tal::Run&) { works_.run(library_->show_trash(options_->sorting())); }));
+    hooks_.add(add_command("card-close")->on<tal::Run>([this](tal::Run&) {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
-    });
-    add_command("card-next", [=] { return said::commands::card_next(); }, [this] { workspace_->cycle(false); });
-    add_command("card-previous", [=] { return said::commands::card_previous(); }, [this] { workspace_->cycle(true); });
-    add_command("card-beside-left", [=] { return said::commands::card_beside_left(); }, [this] { divide_pane(Side::left); });
-    add_command("card-beside-right", [=] { return said::commands::card_beside_right(); }, [this] { divide_pane(Side::right); });
-    add_command("card-beside-up", [=] { return said::commands::card_beside_up(); }, [this] { divide_pane(Side::up); });
-    add_command("card-beside-down", [=] { return said::commands::card_beside_down(); }, [this] { divide_pane(Side::down); });
+    }));
+    hooks_.add(add_command("card-next")->on<tal::Run>([this](tal::Run&) { workspace_->cycle(false); }));
+    hooks_.add(add_command("card-previous")->on<tal::Run>([this](tal::Run&) { workspace_->cycle(true); }));
+    hooks_.add(add_command("card-beside-left")->on<tal::Run>([this](tal::Run&) { divide_pane(Side::left); }));
+    hooks_.add(add_command("card-beside-right")->on<tal::Run>([this](tal::Run&) { divide_pane(Side::right); }));
+    hooks_.add(add_command("card-beside-up")->on<tal::Run>([this](tal::Run&) { divide_pane(Side::up); }));
+    hooks_.add(add_command("card-beside-down")->on<tal::Run>([this](tal::Run&) { divide_pane(Side::down); }));
 }
 
 // The commands of folders: up, go, back, forward, refresh (a card of properties again), the sizes
 // of the folders shown (in a tree too), the marks, open (in a pane, with a program), the filter,
 // the hidden entries, the cards that follow.
 void Screen::add_folder_commands() {
-    add_folder_command("folder-up", [=] { return said::commands::folder_up(); }, [](FolderCard& card) { card.up(); });
-    add_folder_command("go-to-file", [=] { return said::commands::go_to_file(); }, [](FolderCard& card) {
-        if (const std::optional<tal::fs::Entry> chosen = card.current()) card.go_to(chosen->where);
-    });
-    add_folder_command("folder-go", [=] { return said::commands::folder_go(); }, [this](FolderCard& card) { ask_go_to(card.computer() ? std::string{} : card.folder().text(), false); });
-    add_folder_command("folder-back", [=] { return said::commands::folder_back(); }, [](FolderCard& card) { card.back(); });
-    add_folder_command("folder-forward", [=] { return said::commands::folder_forward(); }, [](FolderCard& card) { card.forward(); });
-    add_command("folder-refresh", [=] { return said::commands::folder_refresh(); }, [this] {
+    hooks_.add(add_command("folder-up")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->up();
+    }));
+    hooks_.add(add_command("go-to-file")->on<tal::Run>([this](tal::Run&) {
+        FolderCard* card = folder_card();
+        const std::optional<tal::fs::Entry> chosen = card != nullptr ? card->current() : std::nullopt;
+
+        if (chosen) card->go_to(chosen->where);
+    }));
+    hooks_.add(add_command("folder-go")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) ask_go_to(card->computer() ? std::string{} : card->folder().text(), false);
+    }));
+    hooks_.add(add_command("folder-back")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->back();
+    }));
+    hooks_.add(add_command("folder-forward")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->forward();
+    }));
+    hooks_.add(add_command("folder-refresh")->on<tal::Run>([this](tal::Run&) {
         if (PropertiesCard* properties = properties_card()) properties->refresh();
         else if (FolderCard* folder = folder_card()) folder->reread();
-    });
-    add_command("folder-sizes", [=] { return said::commands::folder_sizes(); }, [this] {
+    }));
+    hooks_.add(add_command("folder-sizes")->on<tal::Run>([this](tal::Run&) {
         if (TreeCard* tree = tree_card()) tree->weigh();
         else if (FolderCard* folder = folder_card()) folder->weigh_folders();
-    });
-    add_folder_command("select-toggle", [=] { return said::commands::select_toggle(); }, [](FolderCard& card) { card.toggle(); });
-    add_folder_command("select-up", [=] { return said::commands::select_up(); }, [](FolderCard& card) { card.mark_and_step(true); });
-    add_folder_command("select-down", [=] { return said::commands::select_down(); }, [](FolderCard& card) { card.mark_and_step(false); });
-    add_folder_command("select-all", [=] { return said::commands::select_all(); }, [](FolderCard& card) { card.select_all(true); });
-    add_folder_command("select-none", [=] { return said::commands::select_none(); }, [](FolderCard& card) { card.select_all(false); });
-    add_folder_command("select-shown", [=] { return said::commands::select_shown(); }, [](FolderCard& card) { card.select_all(true); });
-    add_folder_command("unselect-shown", [=] { return said::commands::unselect_shown(); }, [](FolderCard& card) { card.select_all(false); });
-    add_folder_command("select-invert", [=] { return said::commands::select_invert(); }, [](FolderCard& card) { card.invert_marks(); });
+    }));
+    hooks_.add(add_command("select-toggle")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->toggle();
+    }));
+    hooks_.add(add_command("select-up")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->mark_and_step(true);
+    }));
+    hooks_.add(add_command("select-down")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->mark_and_step(false);
+    }));
+    hooks_.add(add_command("select-all")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->select_all(true);
+    }));
+    hooks_.add(add_command("select-none")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->select_all(false);
+    }));
+    hooks_.add(add_command("select-shown")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->select_all(true);
+    }));
+    hooks_.add(add_command("unselect-shown")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->select_all(false);
+    }));
+    hooks_.add(add_command("select-invert")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->invert_marks();
+    }));
 
-    add_folder_command("open", [=] { return said::commands::open(); }, [](FolderCard& card) { card.pick(card.cursor()); });
-    add_command("open-in", [=] { return said::commands::open_in(); }, [this] { open_in(); });
-    add_command("open-with", [=] { return said::commands::open_with(); }, [this] { open_with(); });
-    add_command("filter", [=] { return said::commands::filter(); }, [this] { show_filter(); });
-    add_command("hidden", [=] { return said::commands::hidden(); }, [this] {
+    hooks_.add(add_command("open")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->pick(card->cursor());
+    }));
+    hooks_.add(add_command("open-in")->on<tal::Run>([this](tal::Run&) { open_in(); }));
+    hooks_.add(add_command("open-with")->on<tal::Run>([this](tal::Run&) { open_with(); }));
+    hooks_.add(add_command("filter")->on<tal::Run>([this](tal::Run&) { show_filter(); }));
+    hooks_.add(add_command("hidden")->on<tal::Run>([this](tal::Run&) {
         Listing how = options_->listing();
 
         how.hidden = !how.hidden;
         options_->set_listing(how);
-    });
-    add_command("preview", [=] { return said::commands::preview(); }, [this] { preview(); });
-    add_command("properties", [=] { return said::commands::properties(); }, [this] { follow_with("properties"); });
+    }));
+    hooks_.add(add_command("preview")->on<tal::Run>([this](tal::Run&) { preview(); }));
+    hooks_.add(add_command("properties")->on<tal::Run>([this](tal::Run&) { follow_with("properties"); }));
 }
 
 // The commands of cards of properties: the rows sieved, compared, pinned, checked (those that
 // follow the folder card, from it), reported, taken from MusicBrainz.
 void Screen::add_properties_commands() {
-    const auto sieved_by = [this](auto change) {
-        return [this, change] {
-            if (PropertiesCard* card = properties_card()) {
-                Sieving how = card->sieving();
-
-                change(how);
-                card->set_sieving(how);
-            }
-        };
-    };
-
-    add_command("properties-editable", [=] { return said::commands::properties_editable(); }, sieved_by([](Sieving& how) { how.editable = !how.editable; }));
-    add_command("properties-changed", [=] { return said::commands::properties_changed(); }, sieved_by([](Sieving& how) { how.changed = !how.changed; }));
-    add_command("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
-    add_command("properties-differing", [=] { return said::commands::properties_differing(); }, sieved_by([](Sieving& how) { how.differing = !how.differing; }));
-    add_command("properties-compare", [=] { return said::commands::properties_compare(); }, [this] {
+    hooks_.add(add_command("properties-editable")->on<tal::Run>([this](tal::Run&) { toggle_sieve(&Sieving::editable); }));
+    hooks_.add(add_command("properties-changed")->on<tal::Run>([this](tal::Run&) { toggle_sieve(&Sieving::changed); }));
+    hooks_.add(add_command("properties-filled")->on<tal::Run>([this](tal::Run&) { toggle_sieve(&Sieving::filled); }));
+    hooks_.add(add_command("properties-differing")->on<tal::Run>([this](tal::Run&) { toggle_sieve(&Sieving::differing); }));
+    hooks_.add(add_command("properties-compare")->on<tal::Run>([this](tal::Run&) {
         if (PropertiesCard* card = properties_card()) (void)card->toggle_comparison();
         else show_versions();
-    });
-    add_command("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
+    }));
+    hooks_.add(add_command("properties-pin")->on<tal::Run>([this](tal::Run&) {
         if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
-    });
-    add_command("properties-check", [=] { return said::commands::properties_check(); }, [this] {
+    }));
+    hooks_.add(add_command("properties-check")->on<tal::Run>([this](tal::Run&) {
         if (PropertiesCard* card = properties_card()) {
             card->check();
 
@@ -863,87 +928,100 @@ void Screen::add_properties_commands() {
 
         for (Card* one : workspace_->cards())
             if (auto* card = dynamic_cast<PropertiesCard*>(one); card != nullptr && folder != nullptr && card->source() == folder) card->check();
-    });
-    add_command("properties-report", [=] { return said::commands::properties_report(); }, [this] {
+    }));
+    hooks_.add(add_command("properties-report")->on<tal::Run>([this](tal::Run&) {
         if (PropertiesCard* card = properties_card()) card->report();
-    });
-    add_command("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
+    }));
+    hooks_.add(add_command("properties-musicbrainz")->on<tal::Run>([this](tal::Run&) {
         Pane* pane = workspace_->active();
 
         if (auto* view = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) (void)view->take_brainz();
-    });
+    }));
+}
+
+// The switch `which` of what a card of properties shows turned over in the active one, when there
+// is one.
+void Screen::toggle_sieve(bool Sieving::*which) {
+    PropertiesCard* card = properties_card();
+
+    if (card == nullptr) return;
+
+    Sieving how = card->sieving();
+
+    how.*which = !(how.*which);
+    card->set_sieving(how);
 }
 
 // The commands of carrying, following and the history of a folder, and of the entries: copied,
 // cut, pasted, copied or moved elsewhere, thrown away, erased, renamed, a new folder; the queue,
 // the journal, undo and redo, the options and keys.
 void Screen::add_file_commands() {
-    add_command("carry", [=] { return said::commands::carry(); }, [this] { actions_->carry_over(); });
-    add_command("unfollow", [=] { return said::commands::unfollow(); }, [this] {
+    hooks_.add(add_command("carry")->on<tal::Run>([this](tal::Run&) { actions_->carry_over(); }));
+    hooks_.add(add_command("unfollow")->on<tal::Run>([this](tal::Run&) {
         Pane* pane = workspace_->active();
 
         if (auto* card = pane != nullptr ? dynamic_cast<Following*>(pane->card()) : nullptr) {
             card->unfollow();
             workspace_->point_arrows();
         }
-    });
-    add_command("history", [=] { return said::commands::history(); }, [this] { show_history_menu(); });
+    }));
+    hooks_.add(add_command("history")->on<tal::Run>([this](tal::Run&) { show_history_menu(); }));
 
-    add_command("copy", [=] { return said::commands::copy(); }, [this] {
+    hooks_.add(add_command("copy")->on<tal::Run>([this](tal::Run&) {
         if (!copy_properties()) actions_->hand(tal::Handing::copy);
-    });
-    add_command("cut", [=] { return said::commands::cut(); }, [this] { actions_->hand(tal::Handing::cut); });
-    add_command("copy-path", [=] { return said::commands::copy_path(); }, [this] { actions_->copy_as_text(Copying::path); });
-    add_command("copy-name", [=] { return said::commands::copy_name(); }, [this] { actions_->copy_as_text(Copying::name); });
-    add_command("paste", [=] { return said::commands::paste(); }, [this] { actions_->paste(); });
-    add_command("paste-link", [=] { return said::commands::paste_link(); }, [this] { paste_link(); });
-    add_command("copy-to", [=] { return said::commands::copy_to(); }, [this] { start_sending(Sent::copy); });
-    add_command("move-to", [=] { return said::commands::move_to(); }, [this] { start_sending(Sent::move); });
-    add_command("trash", [=] { return said::commands::trash(); }, [this] { actions_->discard(false); });
-    add_command("erase", [=] { return said::commands::erase(); }, [this] { actions_->discard(true); });
-    add_command("trash-go", [=] { return said::commands::trash_go(); }, [this] { show_trash(); });
-    add_folder_command("restore", [=] { return said::commands::restore(); }, [](FolderCard& card) { card.restore_chosen(); });
-    add_command("restore-to", [=] { return said::commands::restore_to(); }, [this] { start_sending(Sent::restore); });
-    add_command("unpack-here", [=] { return said::commands::unpack_here(); }, [this] { unpack_current(Unpacking::here); });
-    add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
-    add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
-    add_command("pack", [=] { return said::commands::pack(); }, [this] { start_packing(); });
-    add_command("compare-with", [=] { return said::commands::compare_with(); }, [this] { start_comparing(); });
-    add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
-    add_command("rename", [=] { return said::commands::rename(); }, [this] { rename(); });
-    add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
-    add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
-    add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
-    add_command("eject", [=] { return said::commands::eject(); }, [this] { eject_chosen(); });
-    add_command("elevation-end", [=] { return said::commands::elevation_end(); }, [this] { operations_->elevation()->end(); });
-    add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
-    add_command("undo", [=] { return said::commands::undo(); }, [this] { undo(); });
-    add_command("redo", [=] { return said::commands::redo(); }, [this] { redo(); });
-    add_command("journal", [=] { return said::commands::journal(); }, [this] { actions_->show_journal(); });
-    add_command("options", [=] { return said::commands::options(); }, [this] { show_options(); });
-    add_command("keys", [=] { return said::commands::keys(); }, [this] { show_options(OptionsPart::keys); });
-    add_command("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->clear_finished(); });
+    }));
+    hooks_.add(add_command("cut")->on<tal::Run>([this](tal::Run&) { actions_->hand(tal::Handing::cut); }));
+    hooks_.add(add_command("copy-path")->on<tal::Run>([this](tal::Run&) { actions_->copy_as_text(Copying::path); }));
+    hooks_.add(add_command("copy-name")->on<tal::Run>([this](tal::Run&) { actions_->copy_as_text(Copying::name); }));
+    hooks_.add(add_command("paste")->on<tal::Run>([this](tal::Run&) { actions_->paste(); }));
+    hooks_.add(add_command("paste-link")->on<tal::Run>([this](tal::Run&) { paste_link(); }));
+    hooks_.add(add_command("copy-to")->on<tal::Run>([this](tal::Run&) { start_sending(Sent::copy); }));
+    hooks_.add(add_command("move-to")->on<tal::Run>([this](tal::Run&) { start_sending(Sent::move); }));
+    hooks_.add(add_command("trash")->on<tal::Run>([this](tal::Run&) { actions_->discard(false); }));
+    hooks_.add(add_command("erase")->on<tal::Run>([this](tal::Run&) { actions_->discard(true); }));
+    hooks_.add(add_command("trash-go")->on<tal::Run>([this](tal::Run&) { show_trash(); }));
+    hooks_.add(add_command("restore")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->restore_chosen();
+    }));
+    hooks_.add(add_command("restore-to")->on<tal::Run>([this](tal::Run&) { start_sending(Sent::restore); }));
+    hooks_.add(add_command("unpack-here")->on<tal::Run>([this](tal::Run&) { unpack_current(Unpacking::here); }));
+    hooks_.add(add_command("unpack-named")->on<tal::Run>([this](tal::Run&) { unpack_current(Unpacking::named); }));
+    hooks_.add(add_command("unpack-to")->on<tal::Run>([this](tal::Run&) { unpack_current(Unpacking::chosen); }));
+    hooks_.add(add_command("pack")->on<tal::Run>([this](tal::Run&) { start_packing(); }));
+    hooks_.add(add_command("compare-with")->on<tal::Run>([this](tal::Run&) { start_comparing(); }));
+    hooks_.add(add_command("empty-trash")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->ask_emptying();
+    }));
+    hooks_.add(add_command("rename")->on<tal::Run>([this](tal::Run&) { rename(); }));
+    hooks_.add(add_command("folder-new")->on<tal::Run>([this](tal::Run&) { actions_->create_folder(); }));
+    hooks_.add(add_command("file-new")->on<tal::Run>([this](tal::Run&) { actions_->create_file(); }));
+    hooks_.add(add_command("edit")->on<tal::Run>([this](tal::Run&) { edit(); }));
+    hooks_.add(add_command("eject")->on<tal::Run>([this](tal::Run&) { eject_chosen(); }));
+    hooks_.add(add_command("elevation-end")->on<tal::Run>([this](tal::Run&) { operations_->elevation()->end(); }));
+    hooks_.add(add_command("queue")->on<tal::Run>([this](tal::Run&) { show_queue(); }));
+    hooks_.add(add_command("undo")->on<tal::Run>([this](tal::Run&) { undo(); }));
+    hooks_.add(add_command("redo")->on<tal::Run>([this](tal::Run&) { redo(); }));
+    hooks_.add(add_command("journal")->on<tal::Run>([this](tal::Run&) { actions_->show_journal(); }));
+    hooks_.add(add_command("options")->on<tal::Run>([this](tal::Run&) { show_options(); }));
+    hooks_.add(add_command("keys")->on<tal::Run>([this](tal::Run&) { show_options(OptionsPart::keys); }));
+    hooks_.add(add_command("queue-clear")->on<tal::Run>([this](tal::Run&) { operations_->clear_finished(); }));
 }
 
 // The commands of sorting a folder: by each order (again, the other way), the next, reversed.
 void Screen::add_sorting_commands() {
-    for (const auto& [id, text, by] : {std::tuple{"sort-name", &said::commands::sort_name, Order::name}, std::tuple{"sort-size", &said::commands::sort_size, Order::size},
-                                       std::tuple{"sort-modified", &said::commands::sort_modified, Order::modified}, std::tuple{"sort-created", &said::commands::sort_created, Order::created}})
-        add_folder_command(id, text, [by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); });
-
-    for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format},
+    for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}, std::pair{"sort-created", Order::created},
+                                 std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format},
                                  std::pair{"sort-series", Order::series}, std::pair{"sort-narrator", Order::narrator}})
-        add_folder_command(id,
-                           [this, by] {
-                               const FolderCard* card = folder_card();
-                               const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+        hooks_.add(add_command(id)->on<tal::Run>([this, by](tal::Run&) {
+            if (FolderCard* card = folder_card()) card->sort(Sorting{by, card->sorting().by == by && !card->sorting().down});
+        }));
 
-                               return said::commands::sort_column(order_title(by, known != nullptr ? std::optional<Holding>{known->library().holding} : std::nullopt));
-                           },
-                           [by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); });
-
-    add_folder_command("sort-next", [=] { return said::commands::sort_next(); }, [](FolderCard& card) { card.sort(Sorting{order_after(card.sortable(), card.sorting().by), false}); });
-    add_folder_command("sort-reverse", [=] { return said::commands::sort_reverse(); }, [](FolderCard& card) { card.sort(Sorting{card.sorting().by, !card.sorting().down}); });
+    hooks_.add(add_command("sort-next")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->sort(Sorting{order_after(card->sortable(), card->sorting().by), false});
+    }));
+    hooks_.add(add_command("sort-reverse")->on<tal::Run>([this](tal::Run&) {
+        if (FolderCard* card = folder_card()) card->sort(Sorting{card->sorting().by, !card->sorting().down});
+    }));
 }
 
 // "Open in…" for the entry under the cursor of the active folder card: the panes are chosen. The
@@ -1464,18 +1542,16 @@ void Screen::show_card_menu(Card& card, tal::Spot at) {
 
     const std::weak_ptr<Card> held = card.weak_from_this();
     auto popup = std::make_shared<Popup>(card.title());
-    const auto choice = [&popup](std::string text, std::optional<char32_t> letter, auto what) {
-        auto made = std::make_shared<tal::Action>(std::move(text), letter);
+    const auto card_close = std::make_shared<tal::Action>(said::menu::card_close::text(), said::menu::card_close::key());
 
-        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
-    };
-
-    choice(said::menu::card_close::text(), said::menu::card_close::key(), [this, held] {
+    popup->add(card_close, card_close->on<tal::Run>([this, held](tal::Run&) {
         if (const std::shared_ptr<Card> one = held.lock()) (void)workspace_->close(*one);
-    });
+    }));
 
     if (pane->cards().size() > 1) {
-        choice(said::menu::card_others::text(), said::menu::card_others::key(), [this, held] {
+        const auto card_others = std::make_shared<tal::Action>(said::menu::card_others::text(), said::menu::card_others::key());
+
+        popup->add(card_others, card_others->on<tal::Run>([this, held](tal::Run&) {
             const std::shared_ptr<Card> one = held.lock();
             const Pane* in = one != nullptr ? workspace_->pane_of(*one) : nullptr;
 
@@ -1488,20 +1564,26 @@ void Screen::show_card_menu(Card& card, tal::Spot at) {
 
             for (const std::weak_ptr<Card>& other : others)
                 if (const std::shared_ptr<Card> still = other.lock()) (void)workspace_->close(*still);
-        });
+        }));
     }
 
-    if (workspace_->panes().size() > 1) choice(said::menu::card_move::text(), said::menu::card_move::key(), [this, held] { move_card(held); });
+    if (workspace_->panes().size() > 1) {
+        const auto card_move = std::make_shared<tal::Action>(said::menu::card_move::text(), said::menu::card_move::key());
+
+        popup->add(card_move, card_move->on<tal::Run>([this, held](tal::Run&) { move_card(held); }));
+    }
 
     if (const auto* following = dynamic_cast<const Following*>(&card); following != nullptr && !following->source_id().empty()) {
-        choice(said::menu::card_unfollow::text(), said::menu::card_unfollow::key(), [this, held] {
+        const auto card_unfollow = std::make_shared<tal::Action>(said::menu::card_unfollow::text(), said::menu::card_unfollow::key());
+
+        popup->add(card_unfollow, card_unfollow->on<tal::Run>([this, held](tal::Run&) {
             const std::shared_ptr<Card> one = held.lock();
 
             if (auto* still = dynamic_cast<Following*>(one.get())) {
                 still->unfollow();
                 workspace_->point_arrows();
             }
-        });
+        }));
     }
 
     pop(popup, at);
@@ -2245,11 +2327,12 @@ void Screen::show_task_menu(const std::shared_ptr<Operation>& one, std::optional
     const bool waiting = here != queued.end();
     const std::size_t index = waiting ? static_cast<std::size_t>(here - queued.begin()) : 0;
     const auto may = [&](std::size_t place) { return waiting && place != index && place < queued.size() && queue.depended(*one, place) == nullptr; };
-    const auto choice = [&popup](std::string text, char32_t letter, bool on, auto what) {
+    const auto choice = [](std::string text, char32_t letter, bool on) {
         auto made = std::make_shared<tal::Action>(std::move(text), letter);
 
         made->enable(on);
-        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
+
+        return made;
     };
     const auto placed = [this, held](std::size_t place) {
         if (const std::shared_ptr<Operation> moving = held.lock()) (void)operations_->reorder(*moving, place);
@@ -2259,41 +2342,69 @@ void Screen::show_task_menu(const std::shared_ptr<Operation>& one, std::optional
     const bool any_ended = std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->finished(); });
 
     if (one->stage() == Stage::paused) {
-        choice(menu::resume::text(), menu::resume::key(), !one->resuming(), [held] {
+        const auto resume = choice(menu::resume::text(), menu::resume::key(), !one->resuming());
+
+        popup->add(resume, resume->on<tal::Run>([held](tal::Run&) {
             if (const std::shared_ptr<Operation> going = held.lock()) going->resume();
-        });
+        }));
     } else {
-        choice(menu::pause::text(), menu::pause::key(), one->pausable(), [held] {
+        const auto pause = choice(menu::pause::text(), menu::pause::key(), one->pausable());
+
+        popup->add(pause, pause->on<tal::Run>([held](tal::Run&) {
             if (const std::shared_ptr<Operation> going = held.lock()) going->pause();
-        });
+        }));
     }
 
     const bool review = one->kind() == Operation::Kind::review;
+    const auto stop = choice(menu::stop::text(), menu::stop::key(), !one->finished() || (review && one->stage() == Stage::done));
 
-    choice(menu::stop::text(), menu::stop::key(), !one->finished() || (review && one->stage() == Stage::done), [this, held] { actions_->stop(held.lock()); });
+    popup->add(stop, stop->on<tal::Run>([this, held](tal::Run&) { actions_->stop(held.lock()); }));
     popup->add_separator();
-    choice(menu::up::text(), menu::up::key(), index > 0 && may(index - 1), [placed, index] { placed(index - 1); });
-    choice(menu::down::text(), menu::down::key(), may(index + 1), [placed, index] { placed(index + 1); });
-    choice(menu::first::text(), menu::first::key(), index > 0 && may(0), [placed] { placed(0); });
+
+    const auto up = choice(menu::up::text(), menu::up::key(), index > 0 && may(index - 1));
+
+    popup->add(up, up->on<tal::Run>([placed, index](tal::Run&) { placed(index - 1); }));
+
+    const auto down = choice(menu::down::text(), menu::down::key(), may(index + 1));
+
+    popup->add(down, down->on<tal::Run>([placed, index](tal::Run&) { placed(index + 1); }));
+
+    const auto first = choice(menu::first::text(), menu::first::key(), index > 0 && may(0));
+
+    popup->add(first, first->on<tal::Run>([placed](tal::Run&) { placed(0); }));
     popup->add_separator();
+
     if (review) {
-        choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled && one->reading() != nullptr, [this, held] {
+        const auto open_review = choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled && one->reading() != nullptr);
+
+        popup->add(open_review, open_review->on<tal::Run>([this, held](tal::Run&) {
             if (const std::shared_ptr<Operation> shown = held.lock()) (void)show_review(shown);
-        });
+        }));
     } else {
-        choice(menu::show::text(), menu::show::key(), !one->destination().empty(), [this, held] {
+        const auto show = choice(menu::show::text(), menu::show::key(), !one->destination().empty());
+
+        popup->add(show, show->on<tal::Run>([this, held](tal::Run&) {
             if (const std::shared_ptr<Operation> shown = held.lock()) {
                 const TaskAsked asked{TaskAsked::What::target, shown};
 
                 answer_task(asked);
             }
-        });
+        }));
     }
 
-    if (any_going) choice(menu::pause_all::text(), menu::pause_all::key(), true, [this] { operations_->pause_all(); });
-    else choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }), [this] { operations_->resume_all(); });
+    if (any_going) {
+        const auto pause_all = choice(menu::pause_all::text(), menu::pause_all::key(), true);
 
-    choice(menu::clear::text(), menu::clear::key(), any_ended, [this] { operations_->clear_finished(); });
+        popup->add(pause_all, pause_all->on<tal::Run>([this](tal::Run&) { operations_->pause_all(); }));
+    } else {
+        const auto resume_all = choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }));
+
+        popup->add(resume_all, resume_all->on<tal::Run>([this](tal::Run&) { operations_->resume_all(); }));
+    }
+
+    const auto clear = choice(menu::clear::text(), menu::clear::key(), any_ended);
+
+    popup->add(clear, clear->on<tal::Run>([this](tal::Run&) { operations_->clear_finished(); }));
     pop(popup, at);
 }
 
@@ -2319,16 +2430,15 @@ void Screen::ask_report(PropertiesCard& card, std::optional<tal::Spot> at) {
     const std::string text = report_text(reports);
     const std::string json = report_json(reports);
     auto popup = std::make_shared<Popup>(said::report::title());
-    const auto choice = [&popup](std::string said, char32_t letter, auto what) {
-        auto made = std::make_shared<tal::Action>(std::move(said), letter);
+    const auto copy_text = std::make_shared<tal::Action>(choices::copy_text::text(), choices::copy_text::key());
+    const auto copy_json = std::make_shared<tal::Action>(choices::copy_json::text(), choices::copy_json::key());
+    const auto save_text = std::make_shared<tal::Action>(choices::save_text::text(), choices::save_text::key());
+    const auto save_json = std::make_shared<tal::Action>(choices::save_json::text(), choices::save_json::key());
 
-        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
-    };
-
-    choice(choices::copy_text::text(), choices::copy_text::key(), [this, kept, text] { works_.run(copy_report(kept, text)); });
-    choice(choices::copy_json::text(), choices::copy_json::key(), [this, kept, json] { works_.run(copy_report(kept, json)); });
-    choice(choices::save_text::text(), choices::save_text::key(), [this, kept, files, where = report_destination(entries, false), text] { works_.run(save_report(kept, files, where, text)); });
-    choice(choices::save_json::text(), choices::save_json::key(), [this, kept, files, where = report_destination(entries, true), json] { works_.run(save_report(kept, files, where, json)); });
+    popup->add(copy_text, copy_text->on<tal::Run>([this, kept, text](tal::Run&) { works_.run(copy_report(kept, text)); }));
+    popup->add(copy_json, copy_json->on<tal::Run>([this, kept, json](tal::Run&) { works_.run(copy_report(kept, json)); }));
+    popup->add(save_text, save_text->on<tal::Run>([this, kept, files, where = report_destination(entries, false), text](tal::Run&) { works_.run(save_report(kept, files, where, text)); }));
+    popup->add(save_json, save_json->on<tal::Run>([this, kept, files, where = report_destination(entries, true), json](tal::Run&) { works_.run(save_report(kept, files, where, json)); }));
     pop(popup, at);
 }
 

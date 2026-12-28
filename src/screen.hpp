@@ -2,7 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -221,15 +221,19 @@ private:
 
     void add_commands();
 
-    void add_command(std::string id, std::function<std::string()> text, std::function<void()> what);
+    [[nodiscard]] std::shared_ptr<tal::Action> add_command(std::string id);
 
-    void add_folder_command(std::string id, std::function<std::string()> text, std::function<void(FolderCard&)> what);
+    [[nodiscard]] std::map<std::string, std::string> command_texts() const;
+
+    void word_commands();
 
     void add_screen_commands();
 
     void add_folder_commands();
 
     void add_properties_commands();
+
+    void toggle_sieve(bool Sieving::*which);
 
     void add_file_commands();
 
@@ -492,7 +496,6 @@ private:
     tal::Port<tal::Desktop> desktop_;
     tal::Path home_;
     Commands commands_;
-    std::vector<std::pair<std::string, std::function<std::string()>>> wording_;
     std::shared_ptr<Options> options_;
     std::vector<std::shared_ptr<Source>> every_source_;
     std::shared_ptr<ImdbSource> imdb_;

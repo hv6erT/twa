@@ -52,26 +52,22 @@ tal::Task<void> exchange(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Fil
     std::rethrow_exception(failed);
 }
 
-// The file at `where` written anew by `write` (what it is made from, where it goes) into the trash
-// of its library (`fresh`), unless it is there already; then the file it was goes there (`kept`,
-// noted in the ledger through `records`) and the new one into its place. What was cut short goes on
-// from where it was, and one done already stays done.
-tal::Task<void> exchange_anew(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, tal::Path kept, tal::Path fresh,
-                              std::function<tal::Task<void>(tal::Path, tal::Path)> write) {
+// How far the exchange of the file at `where` for one written anew from it at `fresh`, in the trash
+// of its library, has come, so that one cut short goes on from where it was: exchanged already, the
+// file it was lying at `kept`; else what the new one is to be written from, or nothing when it is
+// written and only their places are to be exchanged (`exchange`).
+tal::Task<Renewal> renewal_of(tal::Port<tal::fs::Files> files, tal::Path where, tal::Path kept, tal::Path fresh) {
     const bool standing = co_await stands(files, where);
     const bool original = co_await stands(files, kept);
     const bool written = co_await stands(files, fresh);
 
-    if (standing && original && !written) co_return;
+    if (standing && original && !written) co_return Renewal{true};
 
     if (!standing && !original) throw tal::Trouble{tal::Kind::missing, said::chronicle::gone(where.text()), where.text()};
 
-    if (!written) {
-        co_await files->make(fresh.parent());
-        co_await write(standing ? where : kept, fresh);
-    }
+    if (written) co_return Renewal{};
 
-    co_await exchange(files, records, where, kept, fresh);
+    co_return Renewal{false, standing ? where : kept};
 }
 
 // The file at `where` as it was, byte for byte: it comes back from the trash (`kept`) and the one

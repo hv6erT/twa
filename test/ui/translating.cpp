@@ -316,6 +316,28 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     UNTIL(desk.loop, twa::said::dictionary().code() == "pl-PL");
 
     SAME(twa::said::commands::quit(), std::string{"Koniec"});
+    settle(desk, scene);
+
+    // Every command says what it does in the language spoken now.
+    const tal::json::Value polish = tal::json::parsed(*twa::Translations{}.text("pl-PL"));
+    const twa::Commands& commands = shown.screen->commands();
+    std::size_t told = 0;
+
+    for (const std::string& id : commands.ids()) {
+        const tal::json::Value* text = polish.find("commands")->find(id);
+
+        OUGHT(!commands.find(id)->text().empty());
+
+        if (text == nullptr || id == "quit" || id == "menu" || id == "about") continue;
+
+        SAME(commands.find(id)->text(), text->string());
+        ++told;
+    }
+
+    SAME(told, std::size_t{95});
+    SAME(commands.find("quit")->text(), std::string{"Koniec"});
+    SAME(commands.find("pane-3")->text(), twa::said::commands::pane_number("3"));
+    SAME(commands.find("sort-title")->text(), twa::said::commands::sort_column(twa::order_title(twa::Order::title, std::nullopt)));
 
     shown.screen->options().set_language("en-US");
     settle(desk, scene);

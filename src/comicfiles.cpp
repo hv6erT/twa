@@ -4,7 +4,6 @@
 #include <chrono>
 #include <compare>
 #include <exception>
-#include <functional>
 #include <string_view>
 
 #include "tal/text.hpp"
@@ -419,13 +418,20 @@ tal::Task<void> write_cbz(tal::Port<tal::fs::Files> files, tal::Path from, tal::
 // Makes the comic `from` the CBZ `to` (`write_cbz`) as `binding` says; then what it was made from
 // goes into the trash of the library (`ComicBinding::kept`, noted in its ledger through `records`),
 // of a folder its pages alone, and stays where it is when `binding` keeps none. A comic written
-// anew in its own place gives it to the one written (`exchange_anew`). What was cut short goes on
+// anew in its own place gives it to the one written (`exchange`). What was cut short goes on
 // from where it was.
 tal::Task<void> bind_comic(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path from, tal::Path to, ComicBinding binding, std::shared_ptr<tal::Progress> progress) {
     if (from.same(to)) {
-        std::function<tal::Task<void>(tal::Path, tal::Path)> writing = [files, says = binding.says, progress](tal::Path one, tal::Path other) { return write_cbz(files, std::move(one), std::move(other), says, progress); };
+        const Renewal renewal = co_await renewal_of(files, from, binding.kept, binding.fresh);
 
-        co_await exchange_anew(files, records, from, binding.kept, binding.fresh, std::move(writing));
+        if (renewal.exchanged) co_return;
+
+        if (renewal.from) {
+            co_await files->make(binding.fresh.parent());
+            co_await write_cbz(files, *renewal.from, binding.fresh, binding.says, progress);
+        }
+
+        co_await exchange(files, records, from, binding.kept, binding.fresh);
 
         co_return;
     }

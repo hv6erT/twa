@@ -1,6 +1,6 @@
 #pragma once
 
-#include <functional>
+#include <optional>
 
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
@@ -13,8 +13,12 @@ namespace twa {
 
 [[nodiscard]] tal::Task<void> exchange(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, tal::Path kept, tal::Path in);
 
-[[nodiscard]] tal::Task<void> exchange_anew(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, tal::Path kept, tal::Path fresh,
-                                            std::function<tal::Task<void>(tal::Path, tal::Path)> write);
+struct Renewal {
+    bool exchanged = false;
+    std::optional<tal::Path> from{};
+};
+
+[[nodiscard]] tal::Task<Renewal> renewal_of(tal::Port<tal::fs::Files> files, tal::Path where, tal::Path kept, tal::Path fresh);
 
 [[nodiscard]] tal::Task<void> exchange_back(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, tal::Path kept, tal::Path fresh);
 

@@ -182,10 +182,10 @@ void Screen::apply_options() {
     }
 }
 
-// Every folder card shows its entries as the options say (`FolderCard::set_listing`), asks the sources
-// they turn on, in their order (`consulted`), and asks for logins in the window they choose; it
-// shares the libraries whose trash no card asks about and those whose log the queue holds
-// (`hold_logs`). The tidying of music asks the sources of music.
+// Every folder card shows its entries as the options say (`FolderCard::set_listing`), asks the
+// sources they turn on, in their order (`consulted`), and asks for logins in the window they
+// choose; it shares the libraries whose trash no card asks about and those whose log the queue
+// holds (`hold_logs`). The tidying of music asks the sources of music.
 void Screen::show_listing() {
     const Listing how = options_->listing();
     const std::vector<std::shared_ptr<Source>> sources = consulted(Subject::films);
@@ -265,7 +265,7 @@ tal::Task<void> Screen::speak_chosen() {
 // palette made again (the letters of the menu given anew), the keys of the options, the panes
 // (`Workspace::reword`), the bar over them, the summary at the foot and the state of the menu.
 void Screen::reword() {
-    for (const auto& [id, text] : wording_) commands_.find(id)->set_text(text());
+    word_commands();
 
     tal::Node& over = *menubar_->parent();
     std::size_t at = 0;
@@ -324,11 +324,11 @@ void Screen::change_option(const OptionAsked& what) {
     }
 }
 
-// The window of IMDb's files, to add the crew to files there when `adding`: the server asked how big
-// they are (`ask_imdb_sizes`); "Download" (or "Refresh") puts the fetching of them and the making of the
-// index in the queue (of IMDb's four files unless adding, title.crew and name.basics as ticked),
-// turning IMDb on among the sources, unless a fetching of them is under way already; "Remove files"
-// takes the index away (`remove_imdb`).
+// The window of IMDb's files, to add the crew to files there when `adding`: the server asked how
+// big they are (`ask_imdb_sizes`); "Download" (or "Refresh") puts the fetching of them and the
+// making of the index in the queue (of IMDb's four files unless adding, title.crew and name.basics
+// as ticked), turning IMDb on among the sources, unless a fetching of them is under way already;
+// "Remove files" takes the index away (`remove_imdb`).
 void Screen::ask_imdb(bool adding) {
     const ImdbState state = options_->imdb();
     auto form = std::make_shared<ImdbForm>(state.date.has_value(), state.crew, state.named, adding && state.date.has_value());

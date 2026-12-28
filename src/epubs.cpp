@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
-#include <functional>
 #include <utility>
 #include <vector>
 
@@ -215,9 +214,16 @@ tal::Task<void> write_epub(tal::Port<tal::fs::Files> files, tal::Path from, tal:
 // the ledger through `records`) and the new one into its place. What was cut short goes on from
 // where it was, and one done already stays done.
 tal::Task<void> exchange_epub(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path where, BookPackage was, BookPackage as) {
-    std::function<tal::Task<void>(tal::Path, tal::Path)> writing = [files, as](tal::Path from, tal::Path to) { return write_epub(files, std::move(from), std::move(to), as); };
+    const Renewal renewal = co_await renewal_of(files, where, was.kept, as.kept);
 
-    co_await exchange_anew(files, records, where, was.kept, as.kept, std::move(writing));
+    if (renewal.exchanged) co_return;
+
+    if (renewal.from) {
+        co_await files->make(as.kept.parent());
+        co_await write_epub(files, *renewal.from, as.kept, as);
+    }
+
+    co_await exchange(files, records, where, was.kept, as.kept);
 }
 
 // The EPUB at `where` as it was, byte for byte: the file it was comes back from the trash

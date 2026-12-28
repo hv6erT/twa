@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -748,4 +749,60 @@ TRIAL("Tagging: the card of a book writes its tags") {
     scene.wait(0ms);
     OUGHT(!scene.where(twa::said::books::write_tags()).has_value());
     OUGHT(joined(told(desk, folder + "/Potop.mp3")).find("TPE2=Henryk Sienkiewicz") != std::string::npos);
+}
+
+// The exchange of an EPUB for one written anew goes on from wherever it was cut short: nothing done
+// yet, the new one written, the old one away in the trash too (the new one written or not), all of
+// it done. One there already is not written again. Without any of them it says so.
+TRIAL("Tagging: an EPUB exchanged, cut short anywhere") {
+    const std::string where = "/B/Potop.epub";
+    const std::string kept = "/B/.twa/trash/Potop.epub";
+    const std::string fresh = "/B/.twa/trash/rewritten-Potop.epub";
+    twa::BookPackage was;
+    twa::BookPackage as{"Potop", "Henryk Sienkiewicz", "", "", {}};
+
+    was.kept = Path{kept};
+    as.kept = Path{fresh};
+
+    for (const auto& [standing, original, written] : {std::tuple{true, false, false}, std::tuple{true, false, true}, std::tuple{false, true, true}, std::tuple{false, true, false}, std::tuple{true, true, false}}) {
+        Desk desk;
+        const tal::Port<tal::fs::Files> files{desk.memory};
+
+        (void)found(desk, Holding::ebooks, Server::kavita);
+
+        for (const char* one : {"/B/.twa", "/B/.twa/trash"})
+            if (!on_disk(desk, one)) desk.make_folder(one);
+
+        epub_there(desk, "/old.epub", package("potop", "H. S."));
+
+        const std::string old = text_at(desk, "/old.epub");
+        const bool done = standing && original;
+
+        if (standing) desk.write_file(where, done ? "new" : old);
+
+        if (original) desk.write_file(kept, old);
+
+        if (written) desk.write_file(fresh, "new");
+
+        tal::wait(desk.loop, twa::exchange_epub(files, files, Path{where}, was, as));
+        SAME(text_at(desk, kept), old);
+        OUGHT(!on_disk(desk, fresh));
+
+        if (written || done) SAME(text_at(desk, where), std::string{"new"});
+        else SAME(epub_told(desk, where).title, std::string{"Potop"});
+    }
+
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    std::optional<tal::Kind> met;
+
+    (void)found(desk, Holding::ebooks, Server::kavita);
+
+    try {
+        tal::wait(desk.loop, twa::exchange_epub(files, files, Path{where}, was, as));
+    } catch (const tal::Trouble& why) {
+        met = why.kind();
+    }
+
+    SAME(met, std::optional<tal::Kind>{tal::Kind::missing});
 }
