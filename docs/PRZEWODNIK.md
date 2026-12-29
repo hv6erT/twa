@@ -9,14 +9,15 @@ polecenie jest też na palecie (Ctrl+P), gdzie znajdziesz je po kilku literach, 
 ## Panele i karty
 
 Ekran dzieli się na panele, a każdy panel trzyma karty: folder, podgląd, właściwości pozycji,
-konsolę, kartę pozycji biblioteki, kolejkę zadań, dziennik. Tab i Shift+Tab przechodzą do
-następnego i poprzedniego panelu, Alt+1 … Alt+9 do panelu o tym numerze, Ctrl+PgDn i Ctrl+PgUp do
-następnej i poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F9 wybiera układ (jeden
-panel, dwie kolumny, siatka czterech i inne). Granicę między panelami przeciągasz myszą, a karta
-upuszczona przy krawędzi panelu dostaje tam własny panel, o ile obie połowy się zmieszczą; to samo
-robią polecenia „Karta do nowego panelu…”, którym możesz nadać klawisze. Panel, z którego odejdzie
-ostatnia karta, znika, a miejsce wraca do sąsiada; ostatni panel zostaje. Kartę zamkniesz też,
-upuszczając ją na dolną belkę, która w trakcie przeciągania karty mówi „Zamknij kartę”.
+konsolę, kartę pozycji biblioteki, kolejkę zadań, dziennik. Tab i Shift+Tab przechodzą do następnego
+i poprzedniego panelu, Alt+1 … Alt+9 do panelu o tym numerze, Ctrl+PgDn i Ctrl+PgUp do następnej i
+poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F9 wybiera układ (jeden panel, dwie
+kolumny, siatka czterech i inne). Granicę między panelami przeciągasz myszą, a karta upuszczona na
+panel przechodzi do niego. Nowy panel dostanie, gdy przeciągniesz ją na pole „⊞ Układ” nad panelami
+i wybierzesz komórkę układu, albo poleceniem „Karta do nowego panelu…”, któremu możesz nadać
+klawisze. Panel, z którego odejdzie ostatnia karta, znika, a miejsce wraca do sąsiada; ostatni panel
+zostaje. Kartę zamkniesz też, upuszczając ją na dolną belkę, która w trakcie przeciągania karty mówi
+„Zamknij kartę”.
 
 Kliknięcie pozycji zaznacza tylko ją, Ctrl+klik dokłada albo zdejmuje pozycję, Shift+klik zaznacza
 zakres, a klik pod ostatnim wierszem zdejmuje zaznaczenie. Przed nazwą stoi znak rodzaju pliku

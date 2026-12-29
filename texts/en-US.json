@@ -1474,7 +1474,6 @@
     "new-card": "New card",
     "already": "Here already",
     "move-here": "Move here",
-    "new-pane": "New pane",
     "open": "Where to open “{}”?",
     "move": "Where to move “{}”?",
     "key": "N"
@@ -2741,10 +2740,6 @@
     "trash": "trash",
     "closing": "closing",
     "pane": "pane {}",
-    "new-left": "new pane on the left",
-    "new-right": "new pane on the right",
-    "new-up": "new pane at the top",
-    "new-down": "new pane at the bottom",
     "layouts": "layouts",
     "seat": "layout {}, cell {}"
   },

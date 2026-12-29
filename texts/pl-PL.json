@@ -1550,7 +1550,6 @@
     "new-card": "Nowa karta",
     "already": "Już tutaj",
     "move-here": "Przenieś tutaj",
-    "new-pane": "Nowy panel",
     "open": "Gdzie otworzyć „{}”?",
     "move": "Dokąd przenieść „{}”?",
     "key": "K"
@@ -2848,10 +2847,6 @@
     "trash": "kosz",
     "closing": "zamknięcie",
     "pane": "panel {}",
-    "new-left": "nowy panel po lewej",
-    "new-right": "nowy panel po prawej",
-    "new-up": "nowy panel u góry",
-    "new-down": "nowy panel na dole",
     "layouts": "układ",
     "seat": "układ {}, komórka {}"
   },
